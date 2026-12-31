@@ -58,7 +58,7 @@ def balon(l,r,e=1):
         x=-.3+i*.12;tubo([(x,-.13,rad(x)*.985),(x,0,rad(x)+.035),(x,.13,rad(x)*.985)],.022,BLANCO,P)
     tubo([(-.38,0,rad(.38)+.02),(0,0,R+.03),(.38,0,rad(.38)+.02)],.022,BLANCO,P)
     return P
-def casco(l,r,col,e=1):
+def casco(l,r,col,e=1,cuernos=True,cresta='pinchos',franja=None,pcol=None):
     P=vacio(l,r,e);n1,n2=64,96;v=[];idx={}
     # cascarón orientado hacia -Y
     def pt(i,j):
@@ -73,12 +73,16 @@ def casco(l,r,col,e=1):
             if y<-.28 and z<.3 : continue
             if y<.05 and z<-.62: continue
             f.append((idx[i,j],idx[i+1,j],idx[i+1,(j+1)%n2],idx[i,(j+1)%n2]))
-    o=malla('c',v,f,col);o.parent=P;so=o.modifiers.new('g','SOLIDIFY');so.thickness=.075;so.offset=-1;o.modifiers.new('b','BEVEL').width=.012
+    o=malla('c',v,f,col);o.parent=P;franja=franja or BLANCO;so=o.modifiers.new('g','SOLIDIFY');so.thickness=.075;so.offset=-1;o.modifiers.new('b','BEVEL').width=.012
     # franja y cresta de pinchos
     ar=[(0,-1.12*math.sin(a),math.cos(a)) for a in [math.radians(g) for g in range(-122,73,6)]]
     fv=[(sx*.13,y*1.012,z*1.012) for _,y,z in ar for sx in(-1,1)]
-    fr=malla('f',fv,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(ar)-1)],BLANCO);fr.parent=P;fr.modifiers.new('g','SOLIDIFY').thickness=.03
-    for g in range(-85,56,28):
+    fr=malla('f',fv,[(2*i,2*i+1,2*i+3,2*i+2) for i in range(len(ar)-1)],franja);fr.parent=P;fr.modifiers.new('g','SOLIDIFY').thickness=.03
+    if cresta=='pluma':
+        for i in range(420):
+            a=math.radians(random.uniform(-72,95));h=random.uniform(.5,.66)*(1-.25*abs(a-.1));d=Vector((random.uniform(-.09,.09),-math.sin(a),math.cos(a)));q=Vector((random.uniform(-.05,.05),-1.1*math.sin(a),math.cos(a)))
+            tubo([q,q+d*h*.55+Vector((0,.03,0)),q+d*h+Vector((0,.12,0))],.028,pcol or ROJO,P,[1,.9,.15])
+    for g in (range(-85,56,28) if cresta=='pinchos' else range(-95,85,18) if cresta=='espina' else ()):
         a=math.radians(g);pincho((0,-1.12*math.sin(a),math.cos(a)),(0,-math.sin(a),math.cos(a)),.085,.33,ACERO,P)
     # borde de la visera
     tubo([(-.89,-.3,-.62),(-.9,-.3,.05),(-.72,-.72,.3),(0,-1.1,.32),(.72,-.72,.3),(.9,-.3,.05),(.89,-.3,-.62)],.05,HIERRO,P)
@@ -86,7 +90,7 @@ def casco(l,r,col,e=1):
         tubo([(-.9,-.3,z+.05),(-.74*k,-1.0,z),(0,-1.42*k,z-.02),(.74*k,-1.0,z),(.9,-.3,z+.05)],.052,ACERO,P)
     for x in(-.42,0,.42): tubo([(x,-1.02 if x else -1.1,.32),(x*1.05,-1.33 if x else -1.44,-.12),(x*1.02,-1.36 if x else -1.47,-.4),(x*.95,-1.24 if x else -1.36,-.68)],.045,ACERO,P)
     for s in(-1,1):
-        tubo([(s*.8,.0,.42),(s*1.25,.02,.62),(s*1.62,-.12,1.05),(s*1.6,-.42,1.6)],.2,HUESO,P,[1.05,.9,.55,.04])
+        if cuernos: tubo([(s*.8,.0,.42),(s*1.25,.02,.62),(s*1.62,-.12,1.05),(s*1.6,-.42,1.6)],.2,HUESO,P,[1.05,.9,.55,.04])
         an=torno('an',[(.27,0),(.29,.05),(.25,.12),(.2,.14)],HIERRO);an.location=(s*.74,0,.38);an.rotation_mode='QUATERNION';an.rotation_quaternion=Vector((s,.0,.42)).to_track_quat('Z','Y');an.parent=P
         ro=torno('ro',[(.17,0),(.17,.05),(.12,.08),(.001,.08)],HIERRO);ro.location=(s*.9,.12,-.25);ro.rotation_euler=(0,s*math.pi/2,0);ro.parent=P
     ca=bpy.data.meshes.new('x');bpy.ops.mesh.primitive_uv_sphere_add(radius=.84);h=bpy.context.object;h.data.materials.append(NEGRO);h.parent=P;h.scale=(.95,1,1);h.location=(0,.08,0)
@@ -155,7 +159,7 @@ if quien=='clasificacion':
 if quien=='documentos':
     ma=mat('madera',(.09,.035,.014),.5,0,.3,3,(.19,.085,.035));ma.node_tree.nodes['Noise Texture'].inputs['Distortion'].default_value=1.5
     bpy.ops.mesh.primitive_plane_add(size=14);t=bpy.context.object;t.data.materials.append(ma);t.scale=(1,.25,1);t.scale=(1,1,1)
-    P=mat('papel',(.8,.75,.62),.85);nt=P.node_tree;im=nt.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load('arte/times.png');mx=nt.nodes.new('ShaderNodeMix');mx.data_type='RGBA';mx.blend_type='MULTIPLY';mx.inputs[0].default_value=1;nt.links.new(im.outputs[0],mx.inputs[6]);mx.inputs[7].default_value=(.86,.77,.58,1);nt.links.new(mx.outputs[2],nt.nodes['Principled BSDF'].inputs['Base Color'])
+    P=mat('papel',(.8,.75,.62),.85);nt=P.node_tree;im=nt.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load('/tmp/3d/times.png');mx=nt.nodes.new('ShaderNodeMix');mx.data_type='RGBA';mx.blend_type='MULTIPLY';mx.inputs[0].default_value=1;nt.links.new(im.outputs[0],mx.inputs[6]);mx.inputs[7].default_value=(.86,.77,.58,1);nt.links.new(mx.outputs[2],nt.nodes['Principled BSDF'].inputs['Base Color'])
     for l,r,z in(((-.7,.7,0),.42,.012),((.5,-.1,0),-.16,.03)):
         bpy.ops.mesh.primitive_grid_add(x_subdivisions=30,y_subdivisions=40,size=2,calc_uvs=True,location=(l[0],l[1],z),rotation=(0,0,r));g=bpy.context.object;g.scale=(1.35,1.91,1);g.data.materials.append(P)
         for v_ in g.data.vertices:v_.co.z=.035*math.sin(v_.co.x*2.1+1)*math.cos(v_.co.y*1.7)+.03
@@ -168,4 +172,13 @@ if quien=='documentos':
                 bpy.ops.mesh.primitive_uv_sphere_add(radius=.04);d=bpy.context.object;d.data.materials.append(pt);d.parent=c;d.location=(fx,fy,.226) if eje==0 else (fx,-.226,fy);d.scale=(1,1,.3) if eje==0 else(1,.3,1)
     balon((1.95,1.35,.6),(.2,.1,.7),.62)
     luz((-3,3,4),(0,0,0),420,1,(1,.72,.42));luz((3,-3,5),(0,0,0),160,3,(.75,.85,1));cielo((.05,.03,.02),.6);camara((-.1,-4.1,3.0),(.05,.1,.1),42,(0,-.6,.1),3.5)
-S.render.image_settings.file_format='PNG';S.render.filepath=f'arte/{quien}.png';bpy.ops.render.render(write_still=True)
+if quien.startswith('j_'):
+    E={'alfonso':((.3,.035,.015),(.12,.1,.09),1,'pinchos'),'cebo':((.3,.13,.04),(.03,.06,.12),1,'pinchos'),'chuster':((.13,.05,.35),(.45,.4,.65),0,'pluma'),'corte':((.07,.05,.09),(.3,.27,.2),0,'espina'),
+    'jaime':((.16,.3,.02),(.5,.42,.05),1,'pinchos'),'jesus':((.02,.06,.24),(.75,.06,.2),0,'espina'),'keko':((.035,.03,.03),(.7,.13,.01),1,'pinchos'),'miguel':((.06,.02,.12),(.75,.38,.03),0,'espina'),
+    'nico':((.7,.68,.65),(.45,.01,.015),1,'pinchos'),'pedro':((.015,.12,.045),(.7,.42,.08),0,'pluma'),'pizo':((.04,.22,.05),(.8,.25,.01),0,'pluma'),'rober':((.012,.03,.12),(.6,.42,.14),0,'pluma'),
+    'tnt':((.4,.02,.015),(.75,.62,.35),1,'pinchos'),'victor':((.5,.01,.01),(.02,.02,.02),1,'espina'),'xose':((.1,.12,.05),(.55,.48,.33),0,'pinchos'),'yoni':((.04,.06,.11),(.5,.02,.03),0,'pluma'),'general':((.24,.1,.07),(.8,.76,.55),1,'pinchos')}
+    c1,c2,cu,cr=E[quien[2:]];cielo((.05,.06,.09),.6)
+    bpy.ops.mesh.primitive_plane_add(size=60,location=(0,9,0),rotation=(math.pi/2,0,0));bpy.context.object.data.materials.append(mat('fondo',tuple(.05+.35*x for x in c1),.9,0,0,3,tuple(.02+.12*x for x in c1)))
+    casco((0,0,1.0),(math.radians(3),0,math.radians(-30)),mat('c1',c1,.3,.15,.12,9,tuple(x*.6 for x in c1),coat=.6),1,bool(cu),cr,mat('c2',c2,.4,.1,.1,12),mat('pl',c2,.7))
+    luz((-4,3,4),(0,0,1.2),900,1.2,(1,.72,.5));luz((4.5,2.5,3),(0,0,1.2),900,1.2,(.65,.8,1));luz((-2,-6,4),(0,0,1.2),520,2.5,(1,.95,.9));luz((0,6,1),(0,9,1.4),500,3);camara((0,-7,1.35),(0,0,1.28),50 if cu else 58,(.3,-1,1.2),2.8,480,480)
+S.render.image_settings.file_format='PNG';S.render.filepath=f'/tmp/3d/{quien}.png';bpy.ops.render.render(write_still=True)

@@ -7,7 +7,7 @@ y no toca el archivo anterior, para que la app nunca se quede a medias.
 import datetime, hashlib, html, json, os, re, subprocess, sys, tempfile, unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 CARPETA = '1HiTOVtVoizX5pDhOL4N3JgS_5x4lEo5c'
 
@@ -220,7 +220,64 @@ def logo(pdf, destino):
     return v
 
 
+def clave_jug(s):
+    # «A+» y «A-» son dos jugadores distintos.
+    s = s.strip()
+    return clave(s) + {'+': 'mas', '-': 'menos'}.get(s[-1:], '')
+
+
+def fotos(arch, equipos, base, antes, baja):
+    """Fotos que suben los entrenadores: Fotos/<entrenador>/<nombre del jugador>.jpg.
+
+    Se emparejan por nombre y no por dorsal, para que un fichaje no herede la foto del anterior.
+    Una foto que falle nunca detiene la lectura: se conserva la que hubiera.
+    """
+    viejas = {(e['id'], clave_jug(j['nombre'])): j['foto'] for e in antes.get('equipos', []) for j in e['jugadores'] if j.get('foto')}
+    suyas = {}
+    for a in arch:
+        r = a['ruta'].split('/')
+        if clave(r[0]) == 'fotos' and len(r) > 2:
+            suyas[(clave(r[1]), clave_jug(re.sub(r'\.\w{2,5}$', '', a['nombre'])))] = a
+    hay = []
+    for e in equipos:
+        for j in e['jugadores']:
+            k = clave_jug(j['nombre'])
+            a = k and (suyas.get((e['id'], k)) or suyas.get((clave(e['nombre']), k)))
+            if a:
+                hay.append((e['id'], k, j, a))
+
+    def una(x):
+        eid, k, j, a = x
+        try:
+            with Image.open(baja(a)) as im:
+                im = ImageOps.exif_transpose(im).convert('RGB')
+            im = ImageOps.fit(im, (360, 360), centering=(.5, .35))
+            v = hashlib.sha256(im.tobytes()).hexdigest()[:10]
+            f = f'img/jugadores/{eid}-{k}.jpg'
+            if viejas.get((eid, k)) != f'{f}?v={v}' or not os.path.exists(os.path.join(base, f)):
+                os.makedirs(os.path.join(base, 'img/jugadores'), exist_ok=True)
+                im.save(os.path.join(base, f), quality=84, optimize=True)
+            j['foto'] = f'{f}?v={v}'
+        except Exception as err:
+            print('Foto que no se pudo leer:', a['ruta'] + a['nombre'], '-', err)
+            if (eid, k) in viejas:
+                j['foto'] = viejas[(eid, k)]
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(una, hay))
+    # Si alguien quita su foto del Drive, o el jugador ya no está, tampoco se queda aquí.
+    usadas = {j['foto'].split('?')[0] for e in equipos for j in e['jugadores'] if j.get('foto')}
+    d = os.path.join(base, 'img/jugadores')
+    for f in os.listdir(d) if os.path.isdir(d) else ():
+        if 'img/jugadores/' + f not in usadas:
+            os.remove(os.path.join(d, f))
+
+
 def principal(salida, cache=None):
+    base = os.path.dirname(os.path.abspath(salida))
+    try:
+        antes = json.load(open(salida, encoding='utf8'))
+    except (OSError, ValueError):
+        antes = {}
     arch = arbol()
     jor = lambda n: int((re.search(r'Jornada (\d+)', n) or [0, 0])[1])
     def uno(ruta, pref):
@@ -251,7 +308,7 @@ def principal(salida, cache=None):
         divs, copas = clasificacion(fs[1])
         hojas = {k: equipo(f) for k, f in zip(ks, fs[2:])}
         for k, f in zip(ks, fs[2:]):
-            v = logo(f, os.path.join(os.path.dirname(os.path.abspath(salida)), 'img', 'equipos', k + '.jpg'))
+            v = logo(f, os.path.join(base, 'img', 'equipos', k + '.jpg'))
             if v:
                 hojas[k]['logo'] = f'img/equipos/{k}.jpg?v={v}'
         pie = ' '.join(w['t'] for w in paginas(fs[0])[0])
@@ -264,6 +321,18 @@ def principal(salida, cache=None):
                 raise RuntimeError('Falta la hoja de equipo de ' + f['entrenador'])
             equipos.append({'id': k, 'entrenador': f['entrenador'] if "'" in f['entrenador'] else f['entrenador'].title(), 'nombre': f['nombre'],
                             'raza': f['raza'], 'division': d['nombre'], 'hoja': feq[k]['id'], 'hojaJornada': jor(feq[k]['nombre']), **hojas[k]})
+    with tempfile.TemporaryDirectory() as tmp:
+        def imagen(a):
+            if cache:
+                return os.path.join(cache, (a['ruta'] + a['nombre']).replace('/', '__'))
+            f = os.path.join(tmp, a['id'])
+            try:   # la miniatura de Drive pesa poco y convierte los formatos de iPhone
+                curl(f"https://drive.google.com/thumbnail?id={a['id']}&sz=w800", '-o', f)
+                Image.open(f).close()
+            except Exception:
+                curl('https://drive.google.com/uc?export=download&id=' + a['id'], '-o', f)
+            return f
+        fotos(arch, equipos, base, antes, imagen)
     ids = {e['id'] for e in equipos}
     # El calendario puede usar otro mote para un equipo: si solo sobra uno en cada lado, es el mismo.
     nombres = {clave(m[x]) for m in ps for x in ('local', 'visitante')}
@@ -291,13 +360,10 @@ def principal(salida, cache=None):
              'kroncha': {'jornada': jor(fcla['nombre']), 'filas': [{'id': clave(f['entrenador']), 'puntos': f['puntos'], 'bajas': f['extra'][0], 'dif': f['extra'][1]} for f in copas['kroncha']]},
              'oficial': {'jornada': jor(fcla['nombre']), 'puntos': {clave(f['entrenador']): f['puntos'] for d in divs for f in d['filas']},
                          'spyke': {clave(f['entrenador']): f['puntos'] for f in copas['spyke']}},
-             'documentos': [a for a in arch if not a['ruta'].startswith(('Actas', 'Equipos'))]}
+             'documentos': [a for a in arch if not a['ruta'].startswith(('Actas', 'Equipos', 'Fotos'))]}
     huella = hashlib.sha256(json.dumps(datos, sort_keys=True).encode()).hexdigest()[:16]
-    try:
-        if json.load(open(salida, encoding='utf8')).get('huella') == huella:
-            print('Sin cambios'); return
-    except (OSError, ValueError):
-        pass
+    if antes.get('huella') == huella:
+        print('Sin cambios'); return
     datos.update(huella=huella, actualizado=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'))
     with open(salida + '.tmp', 'w', encoding='utf8') as f:
         json.dump(datos, f, ensure_ascii=False, indent=1)

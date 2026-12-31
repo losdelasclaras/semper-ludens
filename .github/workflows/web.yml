@@ -19,7 +19,7 @@ jobs:
       - name: Guardar los datos si han cambiado
         id: datos
         run: |
-          git add web/datos.json web/img/equipos
+          git add web/datos.json web/img
           if git diff --cached --quiet; then echo "cambio=no" >> "$GITHUB_OUTPUT"; exit 0; fi
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Datos del Drive"
           git pull -q --rebase && git push -q

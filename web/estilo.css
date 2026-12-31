@@ -55,7 +55,7 @@ h2{margin-bottom:14px}.mas{margin-top:44px}h4{margin:18px 0 0;font-size:16px}a{c
 .ficha{margin-top:20px}.ficha h2{margin-bottom:6px}
 .datos{display:grid;grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:14px 12px;border-block:3px solid var(--ink);padding-block:14px;margin-bottom:30px}.datos .num{font-size:26px}
 .plan{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}.plan li{padding:14px 0;border-bottom:1px solid var(--lin)}.plan p{font-size:15px;color:var(--sua);margin-top:4px}.plan p b,.plan .hechos{color:var(--ink)}.plan .lesion{color:var(--rojo);font-weight:600}
-.jt{display:grid;grid-template-columns:34px 1fr auto;gap:8px;align-items:center}.jt .num{font-size:28px}.jt b,.rk b{display:block;line-height:1.2}.jt>span>small{color:var(--sua);font-size:14px}.pe{text-align:right}
+.jt{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}.jt .num{font-size:28px}.jt b,.rk b{display:block;line-height:1.2}.jt>span>small{color:var(--sua);font-size:14px}.pe{text-align:right}
 .rk .num{font-size:26px}
 summary{cursor:pointer;font:800 25px/1.1 "Saira Extra Condensed","Arial Narrow",sans-serif;padding:14px 0;min-height:48px}details{border-bottom:1px solid var(--lin);padding-bottom:6px}.docs{list-style:none;margin:0;padding:0;columns:2 320px}.docs a{display:block;padding:10px 0;color:var(--ink);overflow-wrap:anywhere;break-inside:avoid}
 
@@ -90,3 +90,6 @@ summary{cursor:pointer;font:800 25px/1.1 "Saira Extra Condensed","Arial Narrow",
 @media(hover:hover) and (prefers-reduced-motion:no-preference){.bt:hover::before{transform:scale(1.05)}}
 @media(min-width:800px){.hero{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;min-height:490px;padding:24px 28px;background-size:cover;background-position:50% 62%}.club{justify-items:start;text-align:left}#marcador{margin:0;justify-self:end;align-self:start;width:100%}.botones{grid-template-columns:repeat(4,1fr);gap:14px;padding:0 14px}.bt{min-height:220px}.bt-clasificacion{grid-row:span 2}.lideres .logo{width:64px}.bt-clasificacion b{font-size:46px}}
 .baja-apk{padding:18px 12px 0;max-width:none}.baja-apk a{display:block;max-width:420px;margin:auto;text-align:center;background:#fff;color:#2a1512;font-weight:700;text-decoration:none;border-radius:12px;padding:14px 18px}@media(min-width:800px){.inicio .baja-apk{grid-column:1/-1}}
+.foto{position:relative;flex:none;display:block;width:76px;height:76px}.foto img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.foto .num,.rk li div .foto .num{position:absolute;right:-5px;bottom:-5px;margin:0;min-width:26px;padding:0 5px;font-size:20px;line-height:26px;text-align:center;color:#fff;background:#120d10;border-radius:6px}
+.rk .foto{width:56px;height:56px}

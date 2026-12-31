@@ -8,5 +8,7 @@ App del club, empezando por la liga de Blood Bowl.
 - `arte/` son las escenas 3D de la portada (Blender).
 
 Dos veces por hora se mira el Drive; si algo ha cambiado, se publica solo.
+Fotos de jugadores: en el Drive, `Fotos/<entrenador>/<nombre del jugador>.jpg` (por ejemplo `Fotos/Miguel/Parrondo.jpg`). Sin foto, sale el casco de su equipo.
+
 Los archivos del Drive tienen que conservar su nombre y su formato habituales (por ejemplo `Clasificación (Jornada 5).pdf`).
 Si algo no cuadra, la app sigue con los últimos datos buenos y la tarea aparece en rojo en la pestaña Actions.

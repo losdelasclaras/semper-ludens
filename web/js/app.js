@@ -20,6 +20,10 @@ const casco = (color, gira) => { const c = /^#[0-9a-f]{6}$/i.test(color) ? color
 <path d="M66 66h46M63 80h45M60 94h40M112 64q3 18-12 32M90 64q3 18-6 32" fill="none" stroke="#dfe4e6" stroke-width="6" stroke-linecap="round"/></svg>`; };
 const color = e => COLORES[[...D.equipos].sort((a, b) => a.id < b.id ? -1 : 1).indexOf(e) % COLORES.length];
 const logo = (e, gira) => /^img\/equipos\/[\w-]+\.jpg\?v=\w+$/.test(e.logo || '') ? `<img class="logo" src="${e.logo}" alt="" decoding="async">` : casco(color(e), gira);
+// Foto que haya puesto el entrenador en el Drive; si no, el casco con los colores de su equipo.
+const BASES = ['alfonso', 'cebo', 'chuster', 'corte', 'jaime', 'jesus', 'keko', 'miguel', 'nico', 'pedro', 'pizo', 'rober', 'tnt', 'victor', 'xose', 'yoni'];
+const foto = (j, e) => { const suya = /^img\/jugadores\/[\w-]+\.jpg\?v=\w+$/.test(j.foto || '');
+  return `<span class="foto"><img src="${suya ? j.foto : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✕'}</span></span>`; };
 const chip = (e, sub) => `<button class="eqn" data-eq="${esc(e.id)}">${logo(e)}<span><b>${esc(e.nombre)}</b><small>${esc(sub ?? `${e.entrenador}, ${e.raza}`)}</small></span></button>`;
 
 // Subidas («+MO» entre las habilidades adquiridas) y bajadas (columna Lesiones de la hoja).
@@ -72,7 +76,7 @@ const PINTA = {
     if (!e) return `<h2>${D.equipos.length} equipos</h2><div class="eqs">${[...D.equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => chip(x)).join('')}</div>`;
     const r = T[e.id], ps = D.partidos.filter(m => m.local === e.id || m.visitante === e.id);
     const dato = (n, t) => `<div><span class="num">${n}</span><small>${t}</small></div>`;
-    const jug = j => `<li><div class="jt"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✕'}</span><span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}. ${mil(j.coste / 1000)}</small></span><span class="num pe">${+j.pe}<small>PE</small></span></div>
+    const jug = j => `<li><div class="jt">${foto(j, e)}<span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}. ${mil(j.coste / 1000)}</small></span><span class="num pe">${+j.pe}<small>PE</small></span></div>
 ${atributos(j)}<p>${esc(j.iniciales)}${j.adquiridas ? `${j.iniciales ? ', ' : ''}<b>${esc(j.adquiridas)}</b>` : ''}</p>
 ${[[j.td, 'TD'], [j.her, 'bajas'], [j.comp, 'pases'], [j.int, 'intercepciones'], [j.mje, 'MVP']].some(x => x[0]) ? `<p class="hechos">${[[j.td, 'TD'], [j.her, 'bajas'], [j.comp, 'pases'], [j.int, 'intercepciones'], [j.mje, 'MVP']].filter(x => x[0]).map(x => `${+x[0]} ${x[0] === 1 ? ({ bajas: 'baja', pases: 'pase', intercepciones: 'intercepción' })[x[1]] || x[1] : x[1]}`).join(', ')}</p>` : ''}
 ${heridas(j)}${j.baja ? '<p class="lesion">Lesionado: se pierde el próximo partido</p>' : ''}</li>`;
@@ -83,7 +87,7 @@ ${heridas(j)}${j.baja ? '<p class="lesion">Lesionado: se pierde el próximo part
   },
   jugadores() {
     const js = jugadores();
-    const rk = (t, k) => { const f = js.filter(j => j[k] > 0).sort((a, b) => b[k] - a[k] || b.pe - a.pe).slice(0, 10); return f.length ? `<section><h3>${t}</h3><ol>${f.map(j => `<li><div>${logo(j.e)}<span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}, ${esc(j.e.nombre)}</small></span><span class="num">${j[k]}</span></div><i style="width:${j[k] / f[0][k] * 100}%"></i></li>`).join('')}</ol></section>` : ''; };
+    const rk = (t, k) => { const f = js.filter(j => j[k] > 0).sort((a, b) => b[k] - a[k] || b.pe - a.pe).slice(0, 10); return f.length ? `<section><h3>${t}</h3><ol>${f.map(j => `<li><div>${foto(j, j.e)}<span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}, ${esc(j.e.nombre)}</small></span><span class="num">${j[k]}</span></div><i style="width:${j[k] / f[0][k] * 100}%"></i></li>`).join('')}</ol></section>` : ''; };
     return `<h2>Mejores jugadores</h2><p class="nota arriba">Jugadores en activo, con lo acumulado en su hoja de equipo, temporadas anteriores incluidas.</p><div class="rk">${rk('Puntos de estrella', 'pe')}${rk('Touchdowns', 'td')}${rk('Bajas causadas', 'her')}${rk('Pases', 'comp')}${rk('Intercepciones', 'int')}${rk('MVP', 'mje')}</div>`;
   },
   documentos() {
