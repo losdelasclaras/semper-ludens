@@ -36,8 +36,9 @@ const jornadas = () => [...new Set(D.partidos.map(m => m.jornada))];
 const abierta = () => jornadas().find(j => D.partidos.some(m => m.jornada === j && !m.jugado));
 let vivos = [], vigila = false;
 function marcador() {
+  if (vivos.length > 1) return `<div class="vivos"><b class="vivo">En directo: ${vivos.length} partidos</b>${vivos.map(x => `<a href="#directo/${esc(x.id)}">${logo(eq(x.l))}<span class="eq">${esc(eq(x.l).nombre)}</span><span class="num">${+x.tl} – ${+x.tv}</span><span class="eq">${esc(eq(x.v).nombre)}</span>${logo(eq(x.v), 1)}</a>`).join('')}<small>Pulsa el que quieras seguir</small></div>`;
   if (vivos.length) { const x = vivos[0], lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
-    return `<a id="marcador" href="${vivos.length > 1 ? '#acta' : `#directo/${esc(x.id)}`}">${lado(eq(x.l))}<div><b class="vivo">En directo</b><span class="num">${+x.tl} – ${+x.tv}</span><small>${vivos.length > 1 ? `y ${vivos.length - 1} más` : 'Pulsa para seguirlo'}</small></div>${lado(eq(x.v), 1)}</a>`; }
+    return `<a id="marcador" href="#directo/${esc(x.id)}">${lado(eq(x.l))}<div><b class="vivo">En directo</b><span class="num">${+x.tl} – ${+x.tv}</span><small>Pulsa para seguirlo</small></div>${lado(eq(x.v), 1)}</a>`; }
   const ult = D.partidos.filter(m => m.jugado), m = ult[ult.length - 1] || D.partidos[0];
   if (!m) return '';
   const L = eq(m.local), V = eq(m.visitante), lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;

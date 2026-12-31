@@ -129,3 +129,6 @@ summary{cursor:pointer;font:800 25px/1.1 "Saira Extra Condensed","Arial Narrow",
 @media(prefers-reduced-motion:reduce){#canto *{animation:none!important}.papel{display:none}}
 @media(prefers-reduced-motion:reduce){.vivo::before,.jugadas .nueva{animation:none}}
 .enviada{background:light-dark(#e2f3d5,#1d3a17);border-radius:8px;padding:12px 16px;margin:20px 0}.enviada p{margin-top:4px}
+.vivos{display:grid;gap:8px;justify-items:center;background:#0b0a10c7;border-radius:16px;padding:14px 10px;margin:clamp(70px,22vw,120px) auto 0;max-width:560px;width:100%}.vivos a{display:grid;grid-template-columns:46px minmax(0,1fr) auto minmax(0,1fr) 46px;gap:10px;align-items:center;width:100%;min-height:62px;padding:8px 10px;border-radius:10px;background:#ffffff17;color:#fff;text-decoration:none}.vivos .logo{width:46px}.vivos .eq{font-weight:700;font-size:14px;line-height:1.15;overflow-wrap:anywhere}.vivos .eq:last-of-type{text-align:right}.vivos .num{font-size:36px;white-space:nowrap}.vivos small{font-size:13px}
+@media(min-width:800px){.vivos{margin:0;justify-self:end;align-self:start}}
+@media(max-width:480px){.vivos a{grid-template-columns:36px minmax(0,1fr) auto minmax(0,1fr) 36px;gap:7px;padding:8px}.vivos .logo{width:36px}.vivos .eq{font-size:13px;overflow-wrap:normal}.vivos .num{font-size:30px}}
