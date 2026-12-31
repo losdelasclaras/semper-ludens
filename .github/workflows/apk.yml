@@ -1,0 +1,23 @@
+name: APK de Android (sin firmar)
+# Compila la app y la deja en una versión preliminar. La firma se pone aparte,
+# con la clave privada del club, que nunca se sube aquí.
+on:
+  workflow_dispatch:
+  push: {branches: [main], paths: ['android/**', '.github/workflows/apk.yml']}
+permissions: {contents: write}
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - run: cd android && gradle --no-daemon -q assembleRelease -PnumVersion=${{ github.run_number }}
+      - name: Dejar lista para firmar
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk sin-firmar.apk
+          cp "$(ls -d "$ANDROID_HOME"/build-tools/3* | sort -V | tail -1)/lib/apksigner.jar" .
+          gh release create "sin-firmar-${{ github.run_number }}" sin-firmar.apk apksigner.jar --prerelease --title "Compilación ${{ github.run_number }} sin firmar" --notes "Interna. La app para instalar está en la web."

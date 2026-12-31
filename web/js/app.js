@@ -1,0 +1,123 @@
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos'];
+const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
+let D = null, T = null, fallo = false, equipo = null, copa = 'spyke';
+const eq = id => D.equipos.find(e => e.id === id);
+const sig = n => (n > 0 ? '+' : '') + n;
+const drive = id => `https://drive.google.com/file/d/${encodeURIComponent(id)}/view`;
+const mil = n => (n * 1000).toLocaleString('es-ES');
+
+const casco = (color, gira) => { const c = /^#[0-9a-f]{6}$/i.test(color) ? color : '#888888';
+  return `<svg viewBox="0 0 120 104" aria-hidden="true"${gira ? ' style="transform:scaleX(-1)"' : ''}>
+<path d="M24 34 8 6q24 2 34 18zM74 18 92 0q8 20-2 34z" fill="#efe6cf"/><path d="M8 6q24 2 34 18l-6 4Q26 14 8 6z" fill="#cbbd98"/>
+<path d="M14 62C12 32 34 14 60 14s46 18 46 42l-34 4-4 18-8 20H36C22 92 15 80 14 62z" fill="${c}"/>
+<path d="M14 62c1 18 8 30 22 36h24l4-10C38 90 22 82 14 62z" fill="#000" opacity=".25"/>
+<path d="M54 14h13q12 18 11 45l-10 1q2-28-14-46z" fill="#fff" opacity=".9"/>
+<circle cx="46" cy="64" r="7" fill="#000" opacity=".45"/>
+<path d="M66 66h46M63 80h45M60 94h40M112 64q3 18-12 32M90 64q3 18-6 32" fill="none" stroke="#dfe4e6" stroke-width="6" stroke-linecap="round"/></svg>`; };
+const color = e => COLORES[[...D.equipos].sort((a, b) => a.id < b.id ? -1 : 1).indexOf(e) % COLORES.length];
+const logo = (e, gira) => /^img\/equipos\/[\w-]+\.jpg\?v=\w+$/.test(e.logo || '') ? `<img class="logo" src="${e.logo}" alt="" decoding="async">` : casco(color(e), gira);
+const chip = (e, sub) => `<button class="eqn" data-eq="${esc(e.id)}">${logo(e)}<span><b>${esc(e.nombre)}</b><small>${esc(sub ?? `${e.entrenador}, ${e.raza}`)}</small></span></button>`;
+
+// Subidas («+MO» entre las habilidades adquiridas) y bajadas (columna Lesiones de la hoja).
+const cambio = (j, k) => (j.adquiridas.match(new RegExp('\\+' + k + '(?![A-ZÁÉÍÓÚ])', 'g')) || []).length + (parseInt(j.lesiones?.[k.toLowerCase()], 10) || 0);
+const atributos = j => `<dl class="atr">${['MO', 'FU', 'AG', 'AR'].map(k => { const c = cambio(j, k); return `<div${c ? ` class="${c > 0 ? 'sube' : 'baja'}"` : ''}><dt>${k}</dt><dd class="num">${+j[k.toLowerCase()]}${c ? `<small>${c > 0 ? '▲ +' : '▼ −'}${Math.abs(c)}</small>` : ''}</dd></div>`; }).join('')}</dl>`;
+const heridas = j => { const h = [...Object.entries(j.lesiones || {}).map(([k, v]) => `${v.replace('-', '−')} ${k.toUpperCase()}`), j.persistente && `Lesión persistente ${j.persistente}`].filter(Boolean); return h.length ? `<p class="herida"><b>Heridas permanentes:</b> ${esc(h.join(', '))}</p>` : ''; };
+
+const jugadores = () => D.equipos.flatMap(e => e.jugadores.map(j => ({ ...j, e })));
+const jornadas = () => [...new Set(D.partidos.map(m => m.jornada))];
+const abierta = () => jornadas().find(j => D.partidos.some(m => m.jornada === j && !m.jugado));
+function marcador() {
+  const ult = D.partidos.filter(m => m.jugado), m = ult[ult.length - 1] || D.partidos[0];
+  if (!m) return '';
+  const L = eq(m.local), V = eq(m.visitante), lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
+  return `<a id="marcador" href="#partidos">${lado(L)}<div><small>${m.jugado ? 'Último resultado' : 'Próximo partido'}</small><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}</span><small>Jornada ${+m.jornada}</small></div>${lado(V, 1)}</a>`;
+}
+function inicio() {
+  const divs = [...new Set(D.equipos.map(e => e.division))], j = abierta(), q = D.partidos.filter(m => m.jornada === j && !m.jugado).length;
+  const top = jugadores().sort((a, b) => b.pe - a.pe)[0];
+  const boton = (id, titulo, sub, extra = '') => `<a class="bt bt-${id}" href="#${id}">${extra}<span><b>${titulo}</b><small>${sub}</small></span></a>`;
+  return `<section class="hero"><div class="club"><img src="img/logo-512.png" alt="" width="190" height="190"><div><h1>Club Semper Ludens</h1><p>${esc(`${D.edicion} Liga de Blood Bowl`.trim())}</p></div></div>${marcador()}</section>
+<nav class="botones" aria-label="Menú">
+${boton('clasificacion', 'Clasificación', 'Divisiones, Spyke Cup y Kroncha Cup', `<span class="lideres" aria-hidden="true">${divs.map(d => logo(Liga.division(d, T, D.partidos)[0].e)).join('')}</span>`)}
+${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornada ${+j}, ${q === 1 ? 'falta 1' : `faltan ${q}`}`)}
+${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
+${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
+${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>`;
+}
+const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.tdV : m.tdV - m.tdL) > 0 ? ' class="gana"' : '';
+  const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : ''}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
+  return m.acta ? `<a class="par" href="${drive(m.acta)}" target="_blank" rel="noopener">${dentro}</a>` : `<div class="par">${dentro}</div>`; };
+
+const PINTA = {
+  clasificacion() {
+    const divs = [...new Set(D.equipos.map(e => e.division))], k = D.kroncha;
+    const tabla = d => `<section><h3>${esc(d)}</h3><table><thead><tr><th class="i"></th><th class="i">Equipo</th><th>PJ</th><th>V</th><th>E</th><th>D</th><th>Pts</th></tr></thead><tbody>${Liga.division(d, T, D.partidos).map((r, i, l) => `<tr${i === l.length - 1 ? ' class="corte"' : ''}><td class="i num">${i + 1}</td><td class="i">${chip(r.e)}</td><td>${r.pj}</td><td>${r.v}</td><td>${r.em}</td><td>${r.d}</td><td class="num">${r.pts}</td></tr>`).join('')}</tbody></table></section>`;
+    const filas = copa === 'spyke' ? Liga.spyke(T).map(r => [r.e, `${r.tf} (${sig(r.tf - r.tc)})`, r.spyke]) : k.filas.map(f => [eq(f.id), `${f.bajas} (${sig(f.dif)})`, f.puntos]);
+    return `<h2>Divisiones</h2><div class="divs">${divs.map(tabla).join('')}</div><p class="nota">Los tres primeros de cada división van a los play-offs de la SemperBowl y el cuarto juega la Copa Garrapato. Desempate: enfrentamiento directo y Spyke Cup.</p>
+<h2 class="mas">Copas</h2><div class="fila" role="group" aria-label="Copa"><button class="${copa === 'spyke' ? 'pri' : 'sec'}" aria-pressed="${copa === 'spyke'}" data-copa="spyke">Spyke Cup</button><button class="${copa === 'kroncha' ? 'pri' : 'sec'}" aria-pressed="${copa === 'kroncha'}" data-copa="kroncha">Kroncha Cup</button></div>
+<table><thead><tr><th class="i"></th><th class="i">Equipo</th><th>${copa === 'spyke' ? 'TD' : 'Bajas'}</th><th>Pts</th></tr></thead><tbody>${filas.map((f, i) => `<tr${i ? '' : ' class="lider"'}><td class="i num">${i + 1}</td><td class="i">${chip(f[0])}</td><td>${esc(f[1])}</td><td class="num">${+f[2]}</td></tr>`).join('')}</tbody></table>
+<p class="nota">${copa === 'spyke' ? 'Calculada con todos los resultados del calendario.' : `Según la clasificación publicada en la jornada ${+k.jornada}.`}</p>`;
+  },
+  partidos() {
+    const js = jornadas(), hoy = abierta();
+    const sec = j => { const ps = D.partidos.filter(m => m.jornada === j), q = ps.filter(m => !m.jugado).length; return `<section class="jor"><h3>Jornada ${+j}${j === hoy ? `<small>${q === ps.length ? 'Próxima' : `En juego, ${q === 1 ? 'falta 1 partido' : `faltan ${q} partidos`}`}</small>` : ''}</h3>${ps.map(fila).join('')}</section>`; };
+    return `<h2>Partidos</h2>${[...js.filter(j => j === hoy), ...js.filter(j => j > hoy), ...js.filter(j => hoy === undefined || j < hoy).reverse()].map(sec).join('')}`;
+  },
+  equipos() {
+    const e = equipo && eq(equipo);
+    if (!e) return `<h2>${D.equipos.length} equipos</h2><div class="eqs">${[...D.equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => chip(x)).join('')}</div>`;
+    const r = T[e.id], ps = D.partidos.filter(m => m.local === e.id || m.visitante === e.id);
+    const dato = (n, t) => `<div><span class="num">${n}</span><small>${t}</small></div>`;
+    const jug = j => `<li><div class="jt"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✕'}</span><span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}. ${mil(j.coste / 1000)}</small></span><span class="num pe">${+j.pe}<small>PE</small></span></div>
+${atributos(j)}<p>${esc(j.iniciales)}${j.adquiridas ? `${j.iniciales ? ', ' : ''}<b>${esc(j.adquiridas)}</b>` : ''}</p>
+${[[j.td, 'TD'], [j.her, 'bajas'], [j.comp, 'pases'], [j.int, 'intercepciones'], [j.mje, 'MVP']].some(x => x[0]) ? `<p class="hechos">${[[j.td, 'TD'], [j.her, 'bajas'], [j.comp, 'pases'], [j.int, 'intercepciones'], [j.mje, 'MVP']].filter(x => x[0]).map(x => `${+x[0]} ${x[0] === 1 ? ({ bajas: 'baja', pases: 'pase', intercepciones: 'intercepción' })[x[1]] || x[1] : x[1]}`).join(', ')}</p>` : ''}
+${heridas(j)}${j.baja ? '<p class="lesion">Lesionado: se pierde el próximo partido</p>' : ''}</li>`;
+    return `<button class="sec" data-eq="">Todos los equipos</button><div class="ficha">${logo(e)}<div><h2>${esc(e.nombre)}</h2><p>${esc(`${e.entrenador}, ${e.raza}. División ${e.division}`)}</p></div></div>
+<div class="datos">${dato(`${r.v}-${r.em}-${r.d}`, 'V-E-D')}${dato(r.pts, 'Puntos')}${dato(mil(e.valoracion), 'Valoración')}${dato(mil(e.tesoreria), 'Tesorería')}${dato(+e.segundas, 'Segundas oport.')}${dato(+e.hinchas, 'Hinchas')}${dato(e.medico ? 'Sí' : 'No', 'Médico')}</div>
+<h3>Plantilla</h3><ul class="plan">${e.jugadores.map(jug).join('')}</ul><p class="nota">Plantilla tras la jornada ${+e.hojaJornada}, con las estadísticas acumuladas de cada jugador. <a href="${drive(e.hoja)}" target="_blank" rel="noopener">Ver la hoja original</a></p>
+<section class="jor mas"><h3>Sus partidos</h3>${ps.map(fila).join('')}</section>`;
+  },
+  jugadores() {
+    const js = jugadores();
+    const rk = (t, k) => { const f = js.filter(j => j[k] > 0).sort((a, b) => b[k] - a[k] || b.pe - a.pe).slice(0, 10); return f.length ? `<section><h3>${t}</h3><ol>${f.map(j => `<li><div>${logo(j.e)}<span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}, ${esc(j.e.nombre)}</small></span><span class="num">${j[k]}</span></div><i style="width:${j[k] / f[0][k] * 100}%"></i></li>`).join('')}</ol></section>` : ''; };
+    return `<h2>Mejores jugadores</h2><p class="nota arriba">Jugadores en activo, con lo acumulado en su hoja de equipo, temporadas anteriores incluidas.</p><div class="rk">${rk('Puntos de estrella', 'pe')}${rk('Touchdowns', 'td')}${rk('Bajas causadas', 'her')}${rk('Pases', 'comp')}${rk('Intercepciones', 'int')}${rk('MVP', 'mje')}</div>`;
+  },
+  documentos() {
+    const g = {}; for (const a of D.documentos) { const r = a.ruta.split('/').filter(Boolean); (g[r[0] || 'La liga'] ||= {})[r.slice(1).join(' / ')] ||= []; g[r[0] || 'La liga'][r.slice(1).join(' / ')].push(a); }
+    const li = l => `<ul class="docs">${l.map(a => `<li><a href="${drive(a.id)}" target="_blank" rel="noopener">${esc(a.nombre.replace(/\.(pdf|xlsm|xlsx|jpe?g)$/i, ''))}</a></li>`).join('')}</ul>`;
+    return `<h2>Documentos</h2>${Object.entries(g).map(([n, s], i) => `<details${i < 1 ? ' open' : ''}><summary>${esc(n)}</summary>${Object.entries(s).map(([t, l]) => (t ? `<h4>${esc(t)}</h4>` : '') + li(l)).join('')}</details>`).join('')}<p class="nota">Se abren en la carpeta de Drive de la liga.</p>`;
+  },
+};
+
+function pinta() {
+  const h = location.hash.slice(1), v = VISTAS.includes(h) ? h : null;
+  $('#cab').hidden = !v; document.body.classList.toggle('inicio', !v);
+  if (!D) { $('#main').innerHTML = `<p class="aviso">${fallo ? 'No se han podido cargar los datos. Comprueba la conexión y vuelve a abrir la app.' : 'Cargando la liga…'}</p>`; return; }
+  $('#titulo').textContent = `${D.edicion} Liga de Blood Bowl`.trim();
+  const f = new Date(D.actualizado);
+  $('#main').innerHTML = (v ? PINTA[v]() : inicio()) + `<p class="pie">Datos del Drive de la liga. Último cambio recogido el ${f.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} a las ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.${fallo ? ' Ahora no hay conexión y puede faltar lo más reciente.' : ''}</p>`;
+}
+async function carga() {
+  try {
+    const r = await fetch('datos.json', { cache: 'no-cache' }); if (!r.ok) throw Error(r.status);
+    const d = await r.json(), igual = D?.huella === d.huella && !fallo;
+    fallo = false; if (igual) return;
+    D = d; T = Liga.cuentas(d.equipos, d.partidos);
+  } catch (e) { console.warn('datos.json', e); fallo = true; }
+  pinta();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-eq],[data-copa]');
+  if (b?.dataset.copa) { copa = b.dataset.copa; pinta(); $(`[data-copa=${copa}]`).focus(); }
+  else if (b) { equipo = b.dataset.eq; if (location.hash === '#equipos') pinta(); else location.hash = 'equipos'; scrollTo(0, 0); }
+  else { const a = e.target.closest('a[href^="#"]'); if (a) { equipo = null; scrollTo(0, 0); if (a.hash === location.hash) pinta(); } }
+});
+addEventListener('hashchange', pinta);
+document.addEventListener('visibilitychange', () => document.hidden || carga());
+setInterval(() => document.hidden || carga(), 10 * 60e3);
+pinta(); carga();
+if ('serviceWorker' in navigator && location.hostname.endsWith('.github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}

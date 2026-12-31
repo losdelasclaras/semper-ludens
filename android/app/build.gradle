@@ -1,0 +1,12 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'org.semperludens.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.semperludens.app'
+        minSdk 24
+        targetSdk 34
+        versionCode((findProperty('numVersion') ?: '1') as int)
+        versionName "1.${findProperty('numVersion') ?: '1'}"
+    }
+}

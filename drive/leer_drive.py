@@ -1,0 +1,309 @@
+"""Lee la carpeta de Drive de la liga y escribe datos.json.
+
+Uso: python3 leer_drive.py SALIDA.json [carpeta_con_pdfs_ya_bajados]
+Necesita curl, poppler-utils (pdftotext, pdfimages) y Pillow. Si algo no cuadra, sale con error
+y no toca el archivo anterior, para que la app nunca se quede a medias.
+"""
+import datetime, hashlib, html, json, os, re, subprocess, sys, tempfile, unicodedata
+from concurrent.futures import ThreadPoolExecutor
+
+from PIL import Image
+
+CARPETA = '1HiTOVtVoizX5pDhOL4N3JgS_5x4lEo5c'
+
+
+def curl(url, *mas):
+    r = subprocess.run(['curl', '-fsSL', '-m', '60', '--retry', '2', *mas, url], capture_output=True)
+    if r.returncode:
+        raise RuntimeError('No se pudo leer Drive: ' + r.stderr.decode()[:200])
+    return r.stdout.decode('utf8', 'replace')
+
+
+def lista(cid):
+    s = curl('https://drive.google.com/embeddedfolderview?id=' + cid)
+    return [(html.unescape(t).strip(), html.unescape(u)) for u, t in
+            re.findall(r'<a href="([^"]+)".*?flip-entry-title">(.*?)</div>', s, re.S)]
+
+
+def arbol():
+    out, nivel = [], [('', CARPETA)]
+    with ThreadPoolExecutor(6) as ex:
+        for _ in range(5):
+            sig = []
+            for (ruta, _i), hijos in zip(nivel, ex.map(lista, [n[1] for n in nivel])):
+                for nombre, url in hijos:
+                    c = re.search(r'/folders/([\w-]+)', url)
+                    f = re.search(r'/d/([\w-]+)', url)
+                    if c:
+                        sig.append((ruta + nombre + '/', c[1]))
+                    elif f:
+                        out.append({'ruta': ruta, 'nombre': nombre, 'id': f[1]})
+            nivel = sig
+            if not nivel:
+                break
+    return out
+
+
+def paginas(pdf):
+    s = subprocess.run(['pdftotext', '-bbox', pdf, '-'], capture_output=True, check=True).stdout.decode()
+    pat = r'<word xMin="([\d.-]+)" yMin="([\d.-]+)" xMax="([\d.-]+)" yMax="([\d.-]+)">(.*?)</word>'
+    return [[{'x': (float(a) + float(c)) / 2, 'x0': float(a), 'x1': float(c), 'y': (float(b) + float(d)) / 2,
+              't': html.unescape(t)} for a, b, c, d, t in re.findall(pat, p)] for p in s.split('<page ')[1:]]
+
+
+def texto(ws):
+    ws = sorted(ws, key=lambda w: w['y'])
+    lineas = []
+    for w in ws:
+        if lineas and w['y'] - lineas[-1][0]['y'] < 3:
+            lineas[-1].append(w)
+        else:
+            lineas.append([w])
+    return ' '.join(w['t'] for l in lineas for w in sorted(l, key=lambda w: w['x'])).strip()
+
+
+def clave(s):
+    s = unicodedata.normalize('NFD', s.lower())
+    return re.sub(r'[^a-z0-9]', '', ''.join(c for c in s if not unicodedata.combining(c)))
+
+
+def entero(s):
+    s = re.sub(r'[^\d-]', '', s or '')
+    return int(s) if re.fullmatch(r'-?\d+', s) else 0
+
+
+def calendario(pdf):
+    ws, out = paginas(pdf)[0], []
+    cab = [(w, n) for w in ws if w['t'] == 'JORNADA' for n in ws
+           if n['t'].isdigit() and abs(n['y'] - w['y']) < 2 and 0 < n['x'] - w['x1'] < 15]
+    fin = min([w['y'] for w in ws if w['t'] == 'Partido'] or [9e9])
+    for w, n in cab:
+        cx = (w['x0'] + n['x1']) / 2
+        abajo = min([o['y'] for o, _ in cab if o['y'] > w['y'] + 5] + [fin])
+        caja = [p for p in ws if cx - 92 < p['x'] < cx + 92 and w['y'] + 5 < p['y'] < abajo - 3]
+        filas = {}
+        for p in caja:
+            k = next((k for k in filas if abs(k - p['y']) < 4), p['y'])
+            filas.setdefault(k, []).append(p)
+        for k in sorted(filas):
+            f = filas[k]
+            nom = [p for p in f if not re.fullmatch(r'[\d©]+', p['t'])]
+            num = [p for p in f if re.search(r'\d', p['t']) and re.fullmatch(r'[\d©]+', p['t'])]
+            a, b = texto([p for p in nom if p['x0'] < cx - 3]), texto([p for p in nom if p['x0'] >= cx - 3])
+            if not a or not b:
+                continue
+            na, nb = [p for p in num if p['x'] < cx], [p for p in num if p['x'] >= cx]
+            m = {'jornada': int(n['t']), 'local': a, 'visitante': b, 'jugado': bool(na and nb)}
+            if m['jugado']:
+                m['tdL'], m['tdV'] = entero(na[0]['t']), entero(nb[0]['t'])
+            if any('©' in p['t'] for p in f):
+                m['concedido'] = True
+            out.append(m)
+    return sorted(out, key=lambda m: m['jornada'])
+
+
+def clasificacion(pdf):
+    """Divisiones con sus equipos y la tabla de la Kroncha Cup, tal como están publicadas."""
+    ws = paginas(pdf)[0]
+    medio = (min(w['x0'] for w in ws) + max(w['x1'] for w in ws)) / 2
+    divs, copas = [], {}
+    for izq in (True, False):
+        lado = [w for w in ws if (w['x'] < medio) == izq]
+        tit = sorted([w for w in lado if w['t'] in ('DIVISIÓN', 'SPYKE', 'KRONCHA')], key=lambda w: w['y'])
+        for i, t in enumerate(tit):
+            hasta = tit[i + 1]['y'] if i + 1 < len(tit) else 9e9
+            z = [w for w in lado if t['y'] + 3 < w['y'] < hasta - 5]
+            cab = {w['t']: w for w in z if w['t'] in ('ENTRENADOR', 'EQUIPO', 'PUNTOS', 'TDs', 'Hits')}
+            xe, xp = cab['EQUIPO']['x'], cab['PUNTOS']
+            pos = sorted([w for w in z if re.fullmatch(r'\d+º', w['t'])], key=lambda w: w['y'])
+            filas = []
+            for p in pos:
+                f = [w for w in z if abs(w['y'] - p['y']) < 5.6 and w['x'] > p['x1']]
+                pts = [w for w in f if xp['x0'] - 3 < w['x'] < xp['x1'] + 3 and w['t'].isdigit()]
+                nom = [w for w in f if w['x'] < xp['x0'] - 3 and w not in pts]
+                # el entrenador termina en el paréntesis de la raza
+                par = [w for w in nom if w['t'].endswith(')')]
+                corte = par[0]['x1']
+                ent = [w for w in nom if w['x'] <= corte]
+                m = re.match(r'(.+?)\s*\((.+)\)$', texto_linea(ent))
+                resto = sorted([w for w in f if w['x'] > xp['x1'] + 3], key=lambda w: w['x'])
+                filas.append({'entrenador': m[1], 'raza': m[2], 'nombre': texto_linea([w for w in nom if w['x'] > corte]),
+                              'puntos': int(pts[0]['t']), 'extra': [entero(w['t']) for w in resto]})
+            if t['t'] == 'DIVISIÓN':
+                n = next(w['t'] for w in lado if abs(w['y'] - t['y']) < 3 and w['x'] > t['x1'])
+                divs.append((t['y'], {'nombre': n.capitalize(), 'filas': filas}))
+            else:
+                copas[t['t'].lower()] = filas
+    return [d for _, d in sorted(divs, key=lambda d: d[0])], copas
+
+
+def texto_linea(ws):
+    return ' '.join(w['t'] for w in sorted(ws, key=lambda w: w['x']))
+
+
+def equipo(pdf):
+    ws = paginas(pdf)[0]
+    h = lambda t, n=0: sorted([w for w in ws if w['t'] == t], key=lambda w: (w['y'], w['x']))[n]
+    y0, xpos = h('MJE')['y'], h('POSICIÓN')
+    fin = h('DISPONIBLES:')['y']
+    atr = {k: h(k, 0)['x'] for k in ('MO', 'FU', 'AG', 'AR')}
+    les = {k: h(k, 1)['x'] for k in ('MO', 'FU', 'AG', 'AR')}
+    cols = {'L': h('L')['x'], 'P': h('P')['x'], **{'l' + k: x for k, x in les.items()}, 'comp': h('COMP')['x'], 'td': h('TD')['x'],
+            'int': h('INT')['x'], 'her': h('HER')['x'], 'kills': h('kills')['x'], 'mje': h('MJE')['x'], 'pe': h('PE')['x'], 'coste': h('COSTE')['x']}
+    x_num = h('#')['x']
+    adq = h('ADQUIRIDAS')
+    c_adq = (h('HABILIDADES', 1)['x0'] + adq['x1']) / 2
+    marca = sorted([w for w in ws if abs(w['x'] - x_num) < 7 and y0 + 4 < w['y'] < fin - 4 and w['x1'] - w['x0'] < 9], key=lambda w: w['y'])
+    paso = (marca[-1]['y'] - marca[0]['y']) / (len(marca) - 1)
+    js = []
+    for i, m in enumerate(marca):
+        f = [w for w in ws if abs(w['y'] - m['y']) <= paso / 2 and w is not m]
+        ini_pos = (xpos['x'] - 35)
+        nombre = [w for w in f if w['x0'] > m['x1'] and w['x0'] < 154 and w['x'] < 160]
+        if not nombre:
+            continue
+        j = {'num': m['t'], 'nombre': re.sub(r'\s+([+-])(?=\s|$)', r'\1', texto(nombre)), 'posicion': texto([w for w in f if w not in nombre and w['x'] < atr['MO'] - 6 and w['x'] > ini_pos - 15])}
+        for k, x in atr.items():
+            j[k.lower()] = entero(texto([w for w in f if abs(w['x'] - x) < 5]))
+        ini = [w for w in f if atr['AR'] + 5 < w['x'] < c_adq - 58]
+        j['iniciales'] = re.sub(r'^0$', '', texto(ini))
+        # Tras las habilidades adquiridas va el número de subidas; no forma parte del texto.
+        j['adquiridas'] = texto([w for w in f if c_adq - 58 <= w['x'] < cols['L'] - 3 and not (w['t'].isdigit() and w['x'] > cols['L'] - 18)]).replace(' ,', ',')
+        j['adquiridas'] = re.sub(r'^0$', '', j['adquiridas'])
+        v = {k: '' for k in cols}
+        for w in f:
+            if w['x'] >= cols['L'] - 3:
+                v[min(cols, key=lambda k: abs(cols[k] - w['x']))] += w['t']
+        for k in ('comp', 'td', 'int', 'her', 'kills', 'mje', 'pe', 'coste'):
+            j[k] = entero(v[k])
+        if v['L']:
+            j['baja'] = True          # columna L: se pierde el próximo partido
+        if v['P']:
+            j['persistente'] = v['P']  # columna P: lesión persistente
+        l = {k[1:].lower(): v[k] for k in v if k[0] == 'l' and v[k]}
+        if l:
+            j['lesiones'] = l
+        js.append(j)
+    pie = [w for w in ws if w['y'] > fin]
+    def dato(t, desde=None):
+        a = next((w for w in pie if w['t'] == t), None)
+        return texto([w for w in pie if a and abs(w['y'] - a['y']) < 4 and w['x'] > a['x1'] and (desde is None or w['x'] > desde) and w['x'] < 480]) if a else ''
+    def cuenta(t):
+        a = next((w for w in pie if w['t'] == t), None)
+        n = [w for w in pie if a and abs(w['y'] - a['y']) < 4 and w['x'] > a['x1'] and w['t'].isdigit()]
+        return int(min(n, key=lambda w: w['x'])['t']) if n else 0
+    # Unas hojas escriben «1.420 000 gp» y otras «1.170.000 gp»: se guarda siempre en miles.
+    miles = lambda n: n // 1000 if n >= 10000 else n
+    return {'jugadores': js, 'valoracion': miles(entero(dato('VALORACION'))), 'tesoreria': miles(entero(dato('TESORERÍA'))),
+            'segundas': cuenta('OPORTUNIDADES'), 'hinchas': cuenta('HINCHAS'), 'ayudantes': cuenta('AYUDANTES'),
+            'animadoras': cuenta('ANIMADORAS'), 'medico': cuenta('MÉDICO')}
+
+
+def logo(pdf, destino):
+    """Guarda el logo del equipo (va en la hoja justo detrás del logo del club) y devuelve su huella."""
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(['pdfimages', '-f', '1', '-l', '1', '-png', pdf, tmp + '/i'], check=True)
+        ims = [Image.open(os.path.join(tmp, f)).convert('RGB') for f in sorted(os.listdir(tmp))]
+    ims = [i for i in ims if i.height > 40][1:]      # fuera las tiras del título y el logo del club
+    if not ims:
+        return None
+    # Excel parte a veces un logo grande en franjas del mismo ancho: se vuelven a unir.
+    franjas = [i for i in ims if i.width == ims[0].width]
+    im = Image.new('RGB', (ims[0].width, sum(i.height for i in franjas)))
+    y = 0
+    for i in franjas:
+        im.paste(i, (0, y)); y += i.height
+    im.thumbnail((480, 480))
+    v = hashlib.sha256(im.tobytes()).hexdigest()[:10]
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    im.save(destino, quality=86, optimize=True)
+    return v
+
+
+def principal(salida, cache=None):
+    arch = arbol()
+    jor = lambda n: int((re.search(r'Jornada (\d+)', n) or [0, 0])[1])
+    def uno(ruta, pref):
+        c = [a for a in arch if a['ruta'] == ruta and clave(a['nombre']).startswith(clave(pref))]
+        if not c:
+            raise RuntimeError(f'No encuentro «{pref}» en la carpeta')
+        return max(c, key=lambda a: jor(a['nombre']))
+    fcal, fcla = uno('', 'Calendario'), uno('', 'Clasificación')
+    feq = {}
+    for a in arch:
+        if a['ruta'] == 'Equipos Participantes/' and '. ' in a['nombre']:
+            k = clave(a['nombre'].split('. ')[0])
+            if k not in feq or jor(a['nombre']) > jor(feq[k]['nombre']):
+                feq[k] = a
+    with tempfile.TemporaryDirectory() as tmp:
+        def baja(a):
+            if cache:
+                return os.path.join(cache, (a['ruta'] + a['nombre']).replace('/', '__'))
+            f = os.path.join(tmp, a['id'] + '.pdf')
+            curl('https://drive.google.com/uc?export=download&id=' + a['id'], '-o', f)
+            if open(f, 'rb').read(5) != b'%PDF-':
+                raise RuntimeError('Drive no ha devuelto el PDF ' + a['nombre'])
+            return f
+        with ThreadPoolExecutor(6) as ex:
+            ks = list(feq)
+            fs = list(ex.map(baja, [fcal, fcla] + [feq[k] for k in ks]))
+        ps = calendario(fs[0])
+        divs, copas = clasificacion(fs[1])
+        hojas = {k: equipo(f) for k, f in zip(ks, fs[2:])}
+        for k, f in zip(ks, fs[2:]):
+            v = logo(f, os.path.join(os.path.dirname(os.path.abspath(salida)), 'img', 'equipos', k + '.jpg'))
+            if v:
+                hojas[k]['logo'] = f'img/equipos/{k}.jpg?v={v}'
+        pie = ' '.join(w['t'] for w in paginas(fs[0])[0])
+
+    equipos = []
+    for d in divs:
+        for f in d['filas']:
+            k = clave(f['entrenador'])
+            if k not in hojas:
+                raise RuntimeError('Falta la hoja de equipo de ' + f['entrenador'])
+            equipos.append({'id': k, 'entrenador': f['entrenador'] if "'" in f['entrenador'] else f['entrenador'].title(), 'nombre': f['nombre'],
+                            'raza': f['raza'], 'division': d['nombre'], 'hoja': feq[k]['id'], 'hojaJornada': jor(feq[k]['nombre']), **hojas[k]})
+    ids = {e['id'] for e in equipos}
+    # El calendario puede usar otro mote para un equipo: si solo sobra uno en cada lado, es el mismo.
+    nombres = {clave(m[x]) for m in ps for x in ('local', 'visitante')}
+    raros, libres = nombres - ids, ids - nombres
+    if len(raros) != len(libres) or len(raros) > 1:
+        raise RuntimeError(f'No cuadran los nombres del calendario: {raros} / {libres}')
+    alias = {r: l for r, l in zip(raros, libres)}
+    for m in ps:
+        for x in ('local', 'visitante'):
+            k = clave(m[x]); m[x] = alias.get(k, k)
+    n = len(equipos)
+    if n < 4 or any(len([m for m in ps if m['jornada'] == j]) != n // 2 for j in {m['jornada'] for m in ps}):
+        raise RuntimeError('El calendario está incompleto')
+    actas = [a for a in arch if a['ruta'].startswith('Actas')]
+    primero = {}
+    for a in actas:
+        j = jor(a['ruta']); ab = [clave(x) for x in re.split(r'\s+vs\s+', re.sub(r'\.\w+$', '', a['nombre']))]
+        primero[(j, frozenset(alias.get(x, 'tnt' if x == 'tomas' and 'tnt' in ids else x) for x in ab))] = a['id']
+    for m in ps:
+        i = primero.get((m['jornada'], frozenset((m['local'], m['visitante']))))
+        if i:
+            m['acta'] = i
+    ed = re.search(r'(\d+ª) LIGA', pie)
+    datos = {'edicion': ed[1] if ed else '', 'equipos': equipos, 'partidos': ps,
+             'kroncha': {'jornada': jor(fcla['nombre']), 'filas': [{'id': clave(f['entrenador']), 'puntos': f['puntos'], 'bajas': f['extra'][0], 'dif': f['extra'][1]} for f in copas['kroncha']]},
+             'oficial': {'jornada': jor(fcla['nombre']), 'puntos': {clave(f['entrenador']): f['puntos'] for d in divs for f in d['filas']},
+                         'spyke': {clave(f['entrenador']): f['puntos'] for f in copas['spyke']}},
+             'documentos': [a for a in arch if not a['ruta'].startswith(('Actas', 'Equipos'))]}
+    huella = hashlib.sha256(json.dumps(datos, sort_keys=True).encode()).hexdigest()[:16]
+    try:
+        if json.load(open(salida, encoding='utf8')).get('huella') == huella:
+            print('Sin cambios'); return
+    except (OSError, ValueError):
+        pass
+    datos.update(huella=huella, actualizado=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'))
+    with open(salida + '.tmp', 'w', encoding='utf8') as f:
+        json.dump(datos, f, ensure_ascii=False, indent=1)
+    os.replace(salida + '.tmp', salida)
+    print('Actualizado:', len(equipos), 'equipos,', sum(m['jugado'] for m in ps), 'de', len(ps), 'partidos jugados')
+
+
+if __name__ == '__main__':
+    principal(*sys.argv[1:3])

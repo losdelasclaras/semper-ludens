@@ -1,0 +1,35 @@
+name: Web y datos del Drive
+on:
+  schedule: [{cron: '17,47 * * * *'}]
+  workflow_dispatch:
+  push: {branches: [main], paths: ['web/**', 'drive/**', '.github/workflows/web.yml']}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: web}
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: '${{ steps.p.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -yqq poppler-utils python3-pil
+      - name: Leer el Drive (si falla, siguen los datos anteriores)
+        id: drive
+        continue-on-error: true
+        run: /usr/bin/python3 drive/leer_drive.py web/datos.json
+      - name: Guardar los datos si han cambiado
+        id: datos
+        run: |
+          git add web/datos.json web/img/equipos
+          if git diff --cached --quiet; then echo "cambio=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Datos del Drive"
+          git pull -q --rebase && git push -q
+          echo "cambio=si" >> "$GITHUB_OUTPUT"
+      - if: steps.datos.outputs.cambio == 'si' || github.event_name != 'schedule'
+        uses: actions/upload-pages-artifact@v3
+        with: {path: web}
+      - id: p
+        if: steps.datos.outputs.cambio == 'si' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4
+      - name: Avisar si el Drive no se pudo leer
+        if: steps.drive.outcome == 'failure'
+        run: exit 1
