@@ -1,0 +1,15 @@
+const {chromium}=require('playwright'),fs=require('fs');const U='http://localhost:8123/';(async()=>{const b=await chromium.launch();
+const ctx=async(uid,w=390,h=820)=>{const c=await b.newContext({viewport:{width:w,height:h}});await c.addInitScript(u=>{window.UID=u;window.__sh=[];Object.defineProperty(navigator,'share',{value:async o=>{window.__sh.push(o.text)}})},uid);await c.route('**/js/config.js*',r=>r.fulfill({contentType:'text/javascript',body:"const NUBE={projectId:'demo-s',apiKey:'x',appId:'x'};"}));await c.route('**/js/firebase.js*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('/tmp/fb/fbtest.js','utf8')}));const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',uid,e.message));p.on('response',r=>r.status()>399&&console.log(r.status(),r.url()));return p};
+const a=await ctx('ana'),v=await ctx(''),w=await ctx('',1280,760);const W=ms=>new Promise(s=>setTimeout(s,ms));
+await a.goto(U+'#acta/5-miguel-yoni');await a.click('[data-a=directo]');await a.waitForSelector('.nube .vivo');await a.click('[data-a=siguenos]');await W(200);const d=(await a.evaluate(()=>window.__sh[0])).split('\n').pop();for(const p of[v,w]){await p.goto(d);await p.waitForSelector('.cartel')}
+
+const m=k=>`[data-a=mas1][data-k=${k}]`;const j=async(n,...f)=>{await a.click(`.gente li:nth-child(${n}) button`);for(const x of f)await(x[0]=='['?a.click(x):x(a));await a.click('[data-a=cierra]');await W(700)};const T=async p=>(await p.isVisible('#canto'))?(await p.textContent('.ev-t>b,.ev-r>b')):null;
+// 1) ha visto uno, se va, vuelve a la hora con dos: salen las dos en orden
+await v.waitForTimeout(300);await v.goto('about:blank');await j(1,m('t'));await j(2,m('p'));
+await v.goto(U);await v.waitForSelector('.nuevas');console.log('portada:',await v.textContent('.nuevas'));await v.click('#marcador');await v.waitForSelector('#canto:not([hidden])');const s=[];while(await T(v)){s.push(await T(v)+' '+(await v.textContent('.ev-m .num')));await v.click('#canto')}console.log('dos perdidas:',s);
+await v.reload();await v.waitForSelector('.jugadas');await W(500);console.log('recarga, nada repetido:',await T(v));
+// 2) pantalla apagada con la pagina abierta: oculta, pasan seis, vuelve
+const oc=(p,h)=>p.evaluate(h=>{Object.defineProperty(document,'hidden',{value:h,configurable:true});document.dispatchEvent(new Event('visibilitychange'))},h);
+await oc(v,true);await j(3,m('t'));await j(4,p=>p.selectOption('[data-h=hc]','16'));await j(5,m('i'));await j(6,p=>p.selectOption('[data-h=k]',{index:1}));await j(7,p=>p.check('[data-h=m]'));await j(8,m('t'));console.log('oculta, nada salta:',await T(v));await oc(v,false);await W(700);await v.screenshot({path:'/tmp/t/z.png'});const q=[];while(await T(v)){q.push(await T(v));await v.click('#canto')}console.log('seis perdidas:',q);
+// 3) quien entra por primera vez no recibe todo lo anterior; en vivo sigue saltando
+const n=await ctx('');await n.goto(d);await n.waitForSelector('.jugadas');await W(400);console.log('nuevo:',await T(n));await j(9,m('p'));console.log('en vivo:',await T(n),await T(v));await b.close()})().catch(e=>{console.log('FALLO',e.message.slice(0,300));process.exit(1)})
