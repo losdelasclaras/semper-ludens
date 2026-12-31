@@ -1,0 +1,37 @@
+rules_version = '2';
+// Club Semper Ludens. Cualquiera puede ver las actas; solo escriben quien la crea y quien entra con su clave.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /actas/{id} {
+      function yo() { return request.auth != null; }
+      function dueno() { return yo() && resource.data.dueno == request.auth.uid; }
+      function invitado() { return yo() && exists(/databases/$(db)/documents/actas/$(id)/editores/$(request.auth.uid)); }
+      function bien() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['dueno', 'creada', 'cambiada', 'j', 'l', 'v', 'ent', 'conc', 'e0', 'e1', 'estado', 'directo', 'jugadas'])
+          && d.j is int && d.l is string && d.l.size() < 40 && d.v is string && d.v.size() < 40
+          && d.e0 is map && d.e0.size() < 60 && d.e1 is map && d.e1.size() < 60
+          && d.estado in ['abierta', 'enviada'] && d.directo is bool
+          && d.jugadas is list && d.jugadas.size() <= 400
+          && d.cambiada == request.time;
+      }
+      allow read: if true;
+      allow create: if yo() && id.size() >= 16 && bien()
+        && request.resource.data.dueno == request.auth.uid && request.resource.data.creada == request.time;
+      allow update: if (dueno() || invitado()) && bien()
+        && request.resource.data.diff(resource.data).unchangedKeys().hasAll(['dueno', 'creada', 'j', 'l', 'v']);
+      allow delete: if dueno();
+
+      match /privado/llave {
+        allow create: if yo() && get(/databases/$(db)/documents/actas/$(id)).data.dueno == request.auth.uid
+          && request.resource.data.keys().hasOnly(['llave']) && request.resource.data.llave is string && request.resource.data.llave.size() >= 16;
+        allow get: if yo() && get(/databases/$(db)/documents/actas/$(id)).data.dueno == request.auth.uid;
+      }
+      match /editores/{uid} {
+        allow create: if yo() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['llave'])
+          && request.resource.data.llave == get(/databases/$(db)/documents/actas/$(id)/privado/llave).data.llave;
+        allow get: if yo() && uid == request.auth.uid;
+      }
+    }
+  }
+}
