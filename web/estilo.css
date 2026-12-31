@@ -115,6 +115,17 @@ summary{cursor:pointer;font:800 25px/1.1 "Saira Extra Condensed","Arial Narrow",
 .estado{margin-bottom:10px}
 .jugadas{margin:22px 0 30px}.jugadas ol{list-style:none;margin:8px 0 0;padding:0}.jugadas li{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px solid var(--lin)}.jugadas .foto{width:50px;height:50px}.jugadas b{display:block;line-height:1.25}.jugadas small{color:var(--sua);font-size:14px}.jugadas li>.num{flex:none;margin-left:auto;font-size:30px;white-space:nowrap}.jugadas .td b{font-size:19px;color:var(--rojo)}
 .jugadas .nueva{animation:entra 2.5s}@keyframes entra{0%{background:#a5d610;transform:translateY(-12px)}40%{transform:none}}
-#canto{position:fixed;inset:auto 12px 18px;margin:auto;max-width:460px;z-index:20;background:#120d10;color:#fff;border:2px solid var(--rojob);border-radius:14px;padding:14px 18px;box-shadow:0 8px 30px #000a}#canto b{display:block;font:800 28px/1.1 "Saira Extra Condensed","Arial Narrow",sans-serif}
+#canto{position:fixed;inset:0;z-index:30;background:#070507;color:#fff;overflow:hidden;cursor:pointer;display:grid;place-items:center}
+.ev-img{position:absolute;inset:0;background:50% 30%/cover no-repeat;animation:golpe .5s cubic-bezier(.2,1.5,.4,1) both,acerca 6s linear .5s both}.ev-img::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#070507e8 72%,#070507)}
+.ev-t{position:absolute;inset:auto 0 0;padding:0 18px max(34px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:16px;text-align:center;text-shadow:0 2px 12px #000}
+.ev-t>b{font:800 clamp(68px,21vw,170px)/.9 "Saira Extra Condensed","Arial Narrow",sans-serif;text-transform:uppercase;animation:cae .45s .15s cubic-bezier(.2,1.6,.4,1) both}
+#canto.j-i>.ev-t>b{font-size:clamp(54px,18vw,160px)}
+#canto.j-t>.ev-t>b,#canto.j-m>.ev-t>b{color:#ffd84d}#canto.j-hc>.ev-t>b,#canto.j-hr>.ev-t>b,#canto.j-k>.ev-t>b{color:#ff5a5f}#canto.j-p>.ev-t>b,#canto.j-i>.ev-t>b{color:#8fd0ff}
+.ev-j{display:flex;align-items:center;gap:16px;text-align:left;font-weight:700;font-size:22px;line-height:1.2;animation:sube .4s .35s both}.ev-j small{display:block;font-size:15px;font-weight:400}.ev-j .foto{width:72px;height:72px}
+.ev-m{display:flex;align-items:center;gap:18px;animation:sube .4s .5s both}.ev-m .logo{width:54px}.ev-m .num{font-size:58px;white-space:nowrap}
+.papel i{position:absolute;top:-24px;width:10px;height:18px;animation:llueve 3.2s linear infinite}
+@keyframes golpe{from{transform:scale(1.7);opacity:0}}@keyframes acerca{to{transform:scale(1.08)}}@keyframes cae{from{transform:scale(3) rotate(-8deg);opacity:0}}@keyframes sube{from{transform:translateY(30px);opacity:0}}@keyframes llueve{to{transform:translateY(110vh) rotate(720deg)}}
+@media(min-width:800px){.ev-img{background-size:auto 100%;background-color:#070507}.ev-img::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#070507 calc(50% - 50vh),#0000 calc(50% - 30vh) calc(50% + 30vh),#070507 calc(50% + 50vh))}}
+@media(prefers-reduced-motion:reduce){#canto *{animation:none!important}.papel{display:none}}
 @media(prefers-reduced-motion:reduce){.vivo::before,.jugadas .nueva{animation:none}}
 .enviada{background:light-dark(#e2f3d5,#1d3a17);border-radius:8px;padding:12px 16px;margin:20px 0}.enviada p{margin-top:4px}

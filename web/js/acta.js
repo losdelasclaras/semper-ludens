@@ -195,9 +195,18 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
   const buenas = l => l.map(x => ({ ms: entre(x?.ms, 0, 9e15) || 0, e: x?.e === 1 ? 1 : 0, k: x?.k, n: txt(x?.n, 4), nom: txt(x?.nom, 60), d: entre(x?.d, 0, 16) || 0 })).filter(x => ['t', 'p', 'i', 'm', 'hc', 'hr', 'k'].includes(x.k)).sort((a, b) => a.ms - b.ms);
   let son = null;
   function suena(td) { if (!son) return; const t = son.currentTime; (td ? [523, 659, 784, 1047] : [880]).forEach((f, i) => { const o = son.createOscillator(), g = son.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.25, t + i * .14); g.gain.exponentialRampToValueAtTime(.001, t + i * .14 + .3); o.connect(g).connect(son.destination); o.start(t + i * .14); o.stop(t + i * .14 + .32); }); navigator.vibrate?.(td ? [120, 60, 240] : 90); }
+  // Las jugadas que llegan juntas salen de una en una; se cierran solas o al tocarlas.
+  let cola = [];
+  function sigue() { const c = $('#canto'); clearTimeout(c.t); const x = V && cola.shift(); if (x) anuncia(x); else { cola = []; c.hidden = true; } }
+  const encola = l => { cola.push(...l); cola = cola.slice(-4); if ($('#canto').hidden) sigue(); };
+  $('#canto').addEventListener('click', sigue);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#canto').hidden) sigue(); });
   function anuncia(x) {
-    const t = frase(x), sub = `${nombres(V.x.a)}: ${td(V.x.a, 0)} – ${td(V.x.a, 1)}`, c = $('#canto');
-    c.innerHTML = `<b>${C.esc(t)}</b><span>${C.esc(sub)}</span>`; c.hidden = false; clearTimeout(c.t); c.t = setTimeout(() => { c.hidden = true; }, 6000);
+    const a = V.x.a, i = x.e ? a.v : a.l, e = C.eq(i), muere = (x.k === 'hr' || x.k === 'hc') && x.d > 14, t = frase(x), sub = `${nombres(a)}: ${td(a, 0)} – ${td(a, 1)}`, c = $('#canto');
+    const [img, gran] = { t: ['td', '¡Touchdown!'], p: ['pase', '¡Pase!'], i: ['intercepcion', '¡Intercepción!'], m: ['mvp', 'MVP'], hc: ['herida', '¡Herida!'], hr: ['herida', '¡Al suelo!'], k: ['calavera', '¡Calavera!'] }[x.k];
+    const pasa = x.k === 'k' ? `${x.nom} falla el bloqueo` : x.k === 'hc' ? `${x.nom} causa: ${GRAV(x.d).toLowerCase()}` : x.k === 'hr' ? `${x.nom}: ${GRAV(x.d).toLowerCase()}` : x.nom;
+    c.className = 'j-' + x.k; c.innerHTML = `<div class="ev-img" style="background-image:url(img/directo/${muere ? 'muerte' : img}.jpg)"></div>${x.k === 't' ? `<div class="papel">${Array.from({ length: 36 }, (_, n) => `<i style="left:${n * 37 % 100}%;animation-delay:${(n * 53 % 100) / 90}s;background:${['#ffd84d', '#fff', '#c2242f', '#a5d610'][n % 4]}"></i>`).join('')}</div>` : ''}<div class="ev-t"><b>${muere ? '¡Muerto!' : gran}</b><div class="ev-j">${C.foto({ num: x.n, foto: e.jugadores.find(y => y.nombre === x.nom)?.foto }, e)}<span>${C.esc(pasa)}<small>${C.esc(e.nombre)}</small></span></div><div class="ev-m">${C.logo(C.eq(a.l))}<span class="num">${td(a, 0)} – ${td(a, 1)}</span>${C.logo(C.eq(a.v), 1)}</div></div>`;
+    c.hidden = false; clearTimeout(c.t); c.t = setTimeout(sigue, x.k === 't' || muere ? 5500 : 3800);
     suena(x.k === 't');
     if (document.hidden && son && self.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t, { body: sub, icon: 'img/logo-192.png', tag: 'directo' })).catch(() => {});
   }
@@ -208,7 +217,8 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
       V?.fin(); const v = V = { id: i, x: undefined, vistas: null, fin() {} };
       v.fin = Nube.oye(i, d => { if (V !== v) return; v.x = d && deNube({ id: i, ...d }); let nuevas = [];
         if (v.x) { v.x.jugadas = buenas(v.x.jugadas); const c = y => `${y.ms}${y.k}${y.nom}`; if (v.vistas) nuevas = v.x.jugadas.filter(y => !v.vistas.has(c(y))); v.vistas = new Set(v.x.jugadas.map(c)); v.nuevas = new Set(nuevas.map(c)); }
-        C.repinta(); if (nuevas.length) anuncia(nuevas.find(y => y.k === 't') || nuevas[nuevas.length - 1]); }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
+        C.repinta(); if (nuevas.length) encola(nuevas);
+        for (const n of ['td', 'pase', 'intercepcion', 'mvp', 'herida', 'muerte', 'calavera']) if (!v.cargadas) new Image().src = `img/directo/${n}.jpg`; v.cargadas = true; }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
     }
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
@@ -276,10 +286,10 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     clave: (j, l, v) => id({ j, l, v }),
     // Partidos que se están retransmitiendo, para la portada.
     vigila(ctx, fn) { C = Object.assign(C || {}, ctx); if (Nube.lista()) Nube.sigueDirectos(l => { vivos = l.map(deNube).filter(reciente).sort((x, y) => y.ms - x.ms); fn(vivos.map(x => ({ id: x.id, l: x.a.l, v: x.a.v, j: x.a.j, tl: td(x.a, 0), tv: td(x.a, 1) }))); }); },
-    fuera() { suelta(); if (V) { V.fin(); V = null; } },
+    fuera() { suelta(); if (V) { V.fin(); V = null; sigue(); } },
     pinta(resto, ctx, vista = 'acta') {
       C = Object.assign(C || {}, ctx); let m;
-      if (vista !== 'directo' && V) { V.fin(); V = null; }
+      if (vista !== 'directo' && V) { V.fin(); V = null; sigue(); }
       if (vista !== 'acta') { suelta(); return vista === 'directo' ? directo(resto) : unir(resto); }
       if (resto[0] === '=') {
         suelta(); A = null;

@@ -184,4 +184,39 @@ if quien.startswith('j_'):
     bpy.ops.mesh.primitive_plane_add(size=60,location=(0,9,0),rotation=(math.pi/2,0,0));bpy.context.object.data.materials.append(mat('fondo',tuple(.05+.35*x for x in c1),.9,0,0,3,tuple(.02+.12*x for x in c1)))
     casco((0,0,1.0),(math.radians(3),0,math.radians(-30)),mat('c1',c1,.3,.15,.12,9,tuple(x*.6 for x in c1),coat=.6),1,bool(cu),cr,mat('c2',c2,.4,.1,.1,12),mat('pl',c2,.7))
     luz((-4,3,4),(0,0,1.2),900,1.2,(1,.72,.5));luz((4.5,2.5,3),(0,0,1.2),900,1.2,(.65,.8,1));luz((-2,-6,4),(0,0,1.2),520,2.5,(1,.95,.9));luz((0,6,1),(0,9,1.4),500,3);camara((0,-7,1.35),(0,0,1.28),50 if cu else 58,(.3,-1,1.2),2.8,480,480)
+def chispas(c,n=140,r=3,col=(1,.6,.15),e=30,t=(.012,.035)):
+    m=mat('ch',col,emi=e*.16);bpy.ops.mesh.primitive_ico_sphere_add(radius=1,subdivisions=1,location=(0,-400,0));b=bpy.context.object;b.data.materials.append(m)
+    for _ in range(n):
+        d=Vector((random.gauss(0,1),random.gauss(0,.7),abs(random.gauss(0,1)))).normalized()*r*random.random()**.6;o=bpy.data.objects.new('ch',b.data);S.collection.objects.link(o);o.location=Vector(c)+d
+        k=random.uniform(*t)*.7;o.scale=(k,k,k*random.uniform(1,5));o.rotation_mode='QUATERNION';o.rotation_quaternion=d.to_track_quat('Z','Y')
+if quien=='ev_t':
+    estadio(45,3000,60,True,14);cesped(9,70000,[('y',.1,.16)]);balon((0,.1,1.42),(0,math.radians(-78),.5),1);chispas((0,.4,.2),260,3.6);focos((0,0,1.2),1);luz((0,3,.6),(0,0,1.2),700,1,(1,.5,.1));camara((0,-6.6,.75),(0,0,1.75),40,(0,-.7,1.3),2,900,900)
+if quien=='ev_p':
+    estadio(45,3000,60,True,14);cielo((.03,.05,.14),.6);balon((.45,0,2.5),(.3,-.42,.35),1);e=mat('estela',(.3,.6,1),emi=2.2)
+    for k in range(26):
+        a=random.uniform(0,6.28);q=random.uniform(.35,.9);w=Vector((0,q*math.cos(a),q*math.sin(a)));L=random.uniform(2.5,5);p0=Vector((-.6,.35,2.1))+w;u=Vector((-.86,-.22,-.45));tubo([p0,p0+u*L*.5+Vector((0,0,-.05)),p0+u*L+Vector((0,0,-.3))],random.uniform(.006,.022),e,None,[1,.6,0])
+    focos((0,0,2.4),1.1);camara((0,-7,1.5),(0,0,2.25),40,(.3,-.7,2.5),2,900,900)
+if quien=='ev_i':
+    estadio(45,3000,60,True,14);casco((-.15,1.1,2.0),(math.radians(8),0,math.radians(-12)),AZUL,1.35);balon((.35,-.75,1.05),(.2,.25,.35),.82);chispas((.2,-.3,1.3),120,2,(.4,.7,1),25);luz((-4,3,4),(0,0,1.8),1300,1.2,(.4,.6,1));luz((4.5,3,3),(0,0,1.6),1200,1.2,(1,.75,.5));luz((-2,-6,4),(0,0,1.5),520,2.5,(1,.95,.9));camara((0,-7.6,1.6),(0,0,1.75),42,(0,-.6,1.5),2.4,900,900)
+if quien=='ev_h':
+    estadio(45,1800,60,False,14);cielo((.12,.01,.01),.5);cesped(9,70000);casco((0,.1,.98),(math.radians(-16),math.radians(38),math.radians(-24)),ROJO,1.1);chispas((0,.2,.3),120,2.8,(1,.12,.04),25)
+    luz((-4,3.5,3),(0,0,.8),1500,1.2,(1,.08,.04));luz((4.5,3,3),(0,0,.8),700,1.2,(1,.3,.15));luz((-2,-6,5),(0,0,.8),420,2,(1,.85,.75));camara((0,-6.4,1.5),(0,0,1.35),40,(0,-.8,1.1),2.2,900,900)
+if quien=='ev_x':
+    cielo((.03,.09,.05),.5);cesped(10,70000);G=mat('piedra',(.2,.21,.2),.85,0,.8,5,(.09,.1,.09));pr=[(-.95,0),(.95,0),(.95,1.75)]+[(.95*math.cos(a),1.75+.95*math.sin(a)) for a in [math.pi*k/24 for k in range(1,24)]]+[(-.95,1.75)];n=len(pr)
+    l=malla('lapida',[(x,-.2,z) for x,z in pr]+[(x,.2,z) for x,z in pr],[list(range(n)),list(range(2*n-1,n-1,-1))]+[(k,k+n,(k+1)%n+n,(k+1)%n) for k in range(n)],G,False);l.modifiers.new('b','BEVEL').width=.05;l.rotation_euler=(math.radians(-5),math.radians(4),math.radians(10));l.location=(0,.4,-.05)
+    c=bpy.data.curves.new('rip','FONT');c.body='RIP';c.size=.85;c.align_x='CENTER';c.extrude=.03;c.bevel_depth=.008;o=bpy.data.objects.new('rip',c);S.collection.objects.link(o);c.materials.append(NEGRO);o.parent=l;o.location=(0,-.2,1.25);o.rotation_euler=(math.pi/2,0,0)
+    casco((.95,-.75,.5),(math.radians(-10),math.radians(-20),math.radians(-30)),mat('cn',(.05,.055,.06),.4,.4,.2,8,(.02,.02,.025)),.62)
+    luz((-4,4,3),(0,0,1.2),1500,1.5,(.15,1,.4));luz((4,4,4),(0,0,1.2),900,1.5,(.3,.9,.7));luz((-2.5,-6,4),(0,0,1.2),420,2,(.8,.95,.9));chispas((0,.8,.2),90,3,(.3,1,.5),14,(.01,.025));bpy.ops.mesh.primitive_uv_sphere_add(radius=5,location=(-14,60,24));bpy.context.object.data.materials.append(mat('luna',(.75,.9,.8),emi=2.2));camara((0,-7,1.1),(0,0,1.65),40,(0,-.1,1.4),2.8,900,900)
+if quien=='ev_k':
+    cielo((.1,.01,.015),.4);bpy.ops.mesh.primitive_plane_add(size=60);bpy.context.object.data.materials.append(mat('me',(.03,.012,.01),.3,0,.2,2,(.06,.02,.016)));M=mat('dado',(.8,.76,.65),.35,coat=.5);t=M.node_tree;im=t.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load('/tmp/3d/cal.png');t.links.new(im.outputs[0],t.nodes['Principled BSDF'].inputs['Base Color'])
+    for l_,r_,e_ in(((0,0,1.35),(math.radians(24),math.radians(-20),math.radians(24)),1.9),((-1.9,2.2,.6),(0,0,.5),1.15),((2.2,2.6,.6),(0,0,-.35),1.15)):
+        ob=malla('d',[(x,y,z) for x in(-.5,.5) for y in(-.5,.5) for z in(-.5,.5)],[(0,4,5,1),(4,6,7,5),(6,2,3,7),(2,0,1,3),(1,5,7,3),(2,6,4,0)],M,False);uv=ob.data.uv_layers.new()
+        for k in range(24): uv.data[k].uv=((0,0),(1,0),(1,1),(0,1))[k%4]
+        ob.location=l_;ob.rotation_euler=r_;ob.scale=(e_,)*3;b_=ob.modifiers.new('b','BEVEL');b_.width=.07;b_.segments=5
+    chispas((0,.5,.3),120,3,(1,.15,.05),22);luz((-4,3,4),(0,0,1.2),1300,1.2,(1,.2,.1));luz((4.5,3,3.5),(0,0,1.2),700,1.2,(1,.5,.3));luz((-2,-6,5),(0,0,1.3),650,2,(1,.93,.85));camara((0,-7,2.1),(0,0,1.55),42,(0,-1,1.5),2.4,900,900)
+if quien=='ev_m':
+    estadio(42,3400,60);cop=[(.75,0),(.78,.08),(.72,.16),(.5,.22),(.42,.34),(.24,.5),(.17,.8),(.26,.92),(.17,1.04),(.2,1.18),(.45,1.32),(.72,1.6),(.86,1.98),(.92,2.36),(.98,2.42),(.93,2.45),(.86,2.38),(.75,1.98),(.5,1.55),(.001,1.42)];P=vacio((0,0,0),(0,0,.3),.95);o=torno('copa',cop,ORO,96);o.parent=P
+    for s_ in(-1,1): tubo([(s_*.86,0,2.2),(s_*1.35,0,2.35),(s_*1.5,0,1.9),(s_*1.05,0,1.5),(s_*.55,0,1.42)],.075,ORO,P,[1,1,1,1,.8])
+    pt=[((1 if k%2==0 else .42)*math.sin(math.pi*k/5),(1 if k%2==0 else .42)*math.cos(math.pi*k/5)) for k in range(10)];e=malla('es',[(x,-.0,z) for x,z in pt]+[(0,-.24,0),(0,.24,0)],[(k,(k+1)%10,10) for k in range(10)]+[((k+1)%10,k,11) for k in range(10)],ORO,False);e.location=(0,0,3.15);e.scale=(.85,)*3;e.rotation_euler=(0,0,.18)
+    chispas((0,.3,1.6),260,3.4,(1,.7,.2),30);luz((-3,3.5,5),(0,0,1.8),1100,1.5,(1,.75,.45));luz((4,3,4),(0,0,1.8),1000,1.5,(.7,.82,1));luz((-1,-6,5),(0,0,1.8),620,2.5,(1,.94,.85));camara((0,-9.2,1.5),(0,0,1.75),44,(0,-.6,2),2.4,900,900)
 S.render.image_settings.file_format='PNG';S.render.filepath=f'/tmp/3d/{quien}.png';bpy.ops.render.render(write_still=True)
