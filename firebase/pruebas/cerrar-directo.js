@@ -1,0 +1,13 @@
+// Cerrar y olvidar directos, con el emulador de Firestore: borrar sin red no pierde el acta, y un directo parado deja de anunciarse.
+const {chromium}=require('playwright'),fs=require('fs');const U='http://localhost:8123/';(async()=>{const b=await chromium.launch();let corta=false;
+const ctx=async(uid,mas=0)=>{const c=await b.newContext({viewport:{width:390,height:820}});await c.addInitScript(([u,m])=>{window.UID=u;window.__sh=[];if(m){const n=Date.now.bind(Date);Date.now=()=>n()+m}Object.defineProperty(navigator,'share',{value:async o=>{window.__sh.push(o.text)}})},[uid,mas]);
+await c.route('**/js/config.js*',r=>r.fulfill({contentType:'text/javascript',body:"const APK_ULTIMA=4,NUBE={projectId:'demo-s',apiKey:'x',appId:'x'};"}));await c.route('**/js/firebase.js*',r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('/tmp/fb/fbtest.js','utf8')}));
+const p=await c.newPage();p.on('pageerror',e=>console.log('ERR',uid,e.message));return p};const W=ms=>new Promise(s=>setTimeout(s,ms));
+const a=await ctx('ana'),o=await ctx('otro'),t=await ctx('',3*3600e3);
+await a.goto(U+'#acta/5-miguel-yoni');await a.click('[data-a=directo]');await a.waitForSelector('.nube .vivo');
+await o.goto(U);await o.waitForSelector('#marcador .vivo');await o.goto(U+'#acta/5-miguel-yoni');await o.waitForSelector('.repaso a');console.log('otro móvil avisa:',(await o.textContent('.repaso b')));await o.screenshot({path:'/tmp/t/dup.png'});
+await t.goto(U);await t.waitForSelector('#marcador');await W(2500);console.log('tres horas después, directos en portada:',await t.locator('#marcador .vivo').count());
+await a.click('[role=tab]:nth-child(3)');await a.context().setOffline(true);await a.click('[data-a=borrar]');await a.click('[data-a=borrar]');await a.waitForFunction(()=>/No se ha podido borrar/.test(document.querySelector('#dicho')?.textContent),null,{timeout:16000});
+console.log('sin red: enlazada',await a.evaluate(()=>!!localStorage.getItem('nube:5-miguel-yoni')&&!!localStorage.getItem('acta:5-miguel-yoni')));
+await a.context().setOffline(false);await W(1500);if(await a.locator('[data-a=borrar]').count()){await a.click('[data-a=borrar]');await a.click('[data-a=borrar]')}await a.waitForFunction(()=>location.hash==='#acta',null,{timeout:15000});await W(500);
+console.log('con red: quedan',await a.evaluate(()=>Object.keys(localStorage).filter(k=>/^(nube|acta):/.test(k)).length));await o.goto('about:blank');await o.goto(U);await o.waitForSelector('#marcador');await W(1500);console.log('portada de otro:',await o.locator('#marcador .vivo').count());await b.close()})().catch(e=>{console.log('FALLO',e.message.slice(0,300));process.exit(1)})

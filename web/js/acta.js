@@ -106,8 +106,8 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
 <section class="jor"><h3>Play-off u otro partido</h3><div class="campos"><label>Local<select id="otroL">${op}</select></label><label>Visitante<select id="otroV">${op}</select></label></div><p class="fila"><button class="pri" data-a="otro">Crear acta</button></p><p class="aviso" id="otroAviso" role="status"></p></section>${Nube.lista() ? '<div id="enNube"><p class="aviso">Buscando actas enviadas…</p></div>' : ''}`;
   }
   const deNube = d => { const a = limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: Array.isArray(d.jugadas) ? d.jugadas : [], ms: d.cambiada?.toMillis?.() || 0 }; };
-  // Un directo que lleva seis horas sin moverse se da por olvidado.
-  const reciente = x => x && Date.now() - x.ms < 6 * 3600e3;
+  // Un directo que lleva dos horas sin moverse se da por olvidado y deja de anunciarse; si alguien apunta algo, vuelve.
+  const reciente = x => x && Date.now() - x.ms < 2 * 3600e3;
   async function enNube() {
     let h; const { esc, eq, logo } = C;
     try {
@@ -131,7 +131,9 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
 ${N?.meta?.estado === 'enviada' ? '<div class="enviada"><b>Acta enviada</b><p>El organizador la tiene en «Crear acta», apartado «Actas enviadas». Si corriges algo, a él también le cambia.</p></div>' : ''}<p class="fila">${N?.meta?.estado === 'enviada' ? '<button class="pri" data-a="avisaorg">Avisar por WhatsApp</button>' : '<button class="pri" data-a="enviar">Enviar el acta</button>'}<button class="sec" data-a="cronica">Escribir la crónica</button><button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p><p class="fila"><button class="pel" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez para borrarla' : 'Borrar esta acta'}</button></p>`;
     }
     const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${N ? `<p>${m?.directo ? '<b class="vivo">En directo</b> ' : ''}Acta compartida: lo que apunte cualquiera de los dos se ve al momento.</p>` : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="${m?.directo ? 'sec' : 'pri'}" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
-    return `${cartel(A)}${nube}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}`;
+    // El mismo partido ya se está retransmitiendo desde otro sitio: se avisa para no empezar una segunda acta sin querer.
+    const otra = !N && vivos.find(y => id(y.a) === id(A)), aviso = otra ? `<div class="repaso"><b>Este partido ya se está retransmitiendo</b><p>Esa acta se abrió en otro móvil, en el ordenador o en otro navegador, y solo se puede cambiar o cerrar desde allí. Lo que apuntes aquí irá en un acta distinta.</p><p><a href="#directo/${esc(otra.id)}">Ver el directo</a></p></div>` : '';
+    return `${cartel(A)}${aviso}${nube}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}`;
   }
   function repaso() {
     const f = [], n = i => C.eq(i ? A.v : A.l).nombre;
@@ -266,6 +268,18 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     return C.malUnir ? '<h2>No se ha podido abrir el acta</h2><p>Comprueba la conexión y vuelve a abrir el enlace. Si sigue igual, pide que te lo envíen otra vez.</p>' : '<p class="aviso">Entrando en el acta…</p>';
   }
 
+  // Primero se borra de la base de datos: si eso falla, el acta se queda aquí, porque este dispositivo es el único que puede cerrarla.
+  async function borra() {
+    const k = id(A), x = N;
+    if (x) {
+      di('Borrando…');
+      const plazo = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('sin conexión')), 12000))]);
+      try { if (x.mia) await plazo(Nube.borra(x.id)); }
+      catch (e) { console.warn('nube', e); C.repinta(); return di('No se ha podido borrar: no hay conexión con la base de datos. El acta sigue aquí; vuelve a intentarlo.'); }
+      x.fin(); if (N === x) N = null; ata(k, null);
+    }
+    localStorage.removeItem(caja(k)); A = null; location.hash = 'acta';
+  }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
     const a = b.dataset.a, p = quien && A && $('#ventana').open ? ficha(quien.n, quien.nom) : null;
@@ -298,7 +312,7 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     else if (a === 'cierra') $('#ventana').close();
     else if (a === 'enviar') envia(); else if (a === 'copiar') envia(true);
     else if (a === 'ver') empaqueta(A).then(z => { location.hash = 'acta=' + z; });
-    else if (a === 'borrar') { if (!seguro) { seguro = true; C.repinta(); } else { seguro = false; const k = id(A), x = N; if (N) { N.fin(); N = null; if (x.mia) Nube.borra(x.id).catch(() => {}); ata(k, null); } localStorage.removeItem(caja(k)); A = null; location.hash = 'acta'; } }
+    else if (a === 'borrar') { if (!seguro) { seguro = true; C.repinta(); } else { seguro = false; borra(); } }
   });
   document.addEventListener('change', e => {
     const h = e.target.dataset?.h; if (!h || !A || !quien) return;
@@ -324,7 +338,7 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
   return {
     clave: (j, l, v) => id({ j, l, v }),
     // Partidos que se están retransmitiendo, para la portada.
-    vigila(ctx, fn) { C = Object.assign(C || {}, ctx); if (Nube.lista()) Nube.sigueDirectos(l => { vivos = l.map(deNube).filter(reciente).sort((x, y) => y.ms - x.ms); fn(vivos.map(x => ({ id: x.id, l: x.a.l, v: x.a.v, j: x.a.j, tl: td(x.a, 0), tv: td(x.a, 1), nuevas: vistos()[x.id] ? porVer(x.id, buenas(x.jugadas)).length : 0 }))); }); },
+    vigila(ctx, fn) { C = Object.assign(C || {}, ctx); if (Nube.lista()) { let todos = []; const mira = () => { vivos = todos.map(deNube).filter(reciente).sort((x, y) => y.ms - x.ms); fn(vivos.map(x => ({ id: x.id, l: x.a.l, v: x.a.v, j: x.a.j, tl: td(x.a, 0), tv: td(x.a, 1), nuevas: vistos()[x.id] ? porVer(x.id, buenas(x.jugadas)).length : 0 }))); if (A && !N && vivos.some(y => id(y.a) === id(A)) && !$('#main .repaso a')) suave(); }; Nube.sigueDirectos(l => { todos = l; mira(); }); setInterval(() => { const n = vivos.length; if (n && vivos.filter(reciente).length !== n) mira(); }, 60e3); } },
     fuera() { suelta(); if (V) { V.fin(); V = null; sigue(); } },
     pinta(resto, ctx, vista = 'acta') {
       C = Object.assign(C || {}, ctx); let m;
