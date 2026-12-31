@@ -14,3 +14,6 @@ Fotos de jugadores: en el Drive, `Fotos/<entrenador>/<nombre del jugador>.jpg` (
 
 Los archivos del Drive tienen que conservar su nombre y su formato habituales (por ejemplo `Clasificación (Jornada 5).pdf`).
 Si algo no cuadra, la app sigue con los últimos datos buenos y la tarea aparece en rojo en la pestaña Actions.
+
+Cementerio: los caídos salen de las notas («Muere…») de la segunda página de cada hoja de equipo. Al desaparecer un jugador de la hoja, se guarda su última ficha en `datos.json`; quién lo mató se deduce de la cuenta de muertos del rival, y lo leído a mano en las fotos de las actas está en `drive/muertes.json`. Prueba: `python3 drive/prueba_cementerio.py`.
+Crónica del partido: `web/js/cronica.js`, sin servicios externos; solo usa datos del acta. Prueba: `node firebase/pruebas/cronica.js 1`.

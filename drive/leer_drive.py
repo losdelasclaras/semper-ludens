@@ -272,6 +272,93 @@ def fotos(arch, equipos, base, antes, baja):
             os.remove(os.path.join(d, f))
 
 
+SIGUE = r'(?:Alquil|Compr|Ech[oa]|Despid|Ronda|Final|Semifinal|Cuartos|Campe|Ganador|Resucit|Partido|Mueren?\b|Premio|Trofeo)'
+
+
+def historial(pdf):
+    """Partidos de la segunda página de la hoja: número, rival, tanteo y los muertos que cita la nota."""
+    s = subprocess.run(['pdftotext', '-f', '2', '-layout', pdf, '-'], capture_output=True, check=True).stdout.decode()
+    out = []
+    for l in s.splitlines():
+        m = re.match(r'\s*(\d+)\s+(ganado|perdido|empatado)\s+(.+?)\s{2,}(\d+)\s*-\s*(\d+)\s(.*)', l)
+        if not m:
+            continue
+        r = re.match(r'(.+?)\s*\(([^()]+)\)$', m[3].strip())
+        nota = re.split(r'kgp', m[6], maxsplit=1)[-1].strip()
+        muertos = []
+        for x in re.finditer(r'\bMuere(n?)\s+(.+?)(?=\.\s*' + SIGUE + r'|\.?\s*$)', nota):
+            for n in re.split(r',\s*|\s+y\s+', x[2]):
+                n = re.sub(r'^(el|la|los)\s+', lambda a: a[1].capitalize() + ' ', re.sub(r'\s+', ' ', n).strip())
+                n = re.sub(r'\s?-\s', '-', n)      # la hoja separa a veces el guion: «RH- II»
+                if n:
+                    muertos.append(n[:60])
+        out.append({'n': int(m[1]), 'rival': (r[1] if r else m[3].strip()), 'ent': r[2] if r else '',
+                    'f': int(m[4]), 'c': int(m[5]), 'muertos': muertos})
+    return out
+
+
+def cementerio(equipos, partidos, historias, antes, sabidas):
+    """Los caídos de cada equipo, con la última ficha que tuvo quien ha muerto desde que la app mira el Drive.
+
+    La hoja borra al jugador muerto: solo queda su nombre en las notas del partido. Por eso la ficha se
+    copia de la lectura anterior y a partir de ahí se conserva. Un despedido no sale en las notas como muerto.
+    """
+    viejas = {(t['equipo'], t['nombreEquipo'], t['n'], clave_jug(t['nombre'])): t for t in antes.get('cementerio', [])}
+    primera = 'cementerio' not in antes
+    plantilla = {e['id']: e['jugadores'] for e in antes.get('equipos', [])}
+    out, nuevos = [], []
+    for e in equipos:
+        filas = historias.get(e['id'], [])
+        jugados = [m for m in partidos if m['jugado'] and e['id'] in (m['local'], m['visitante'])]
+        for i, h in enumerate(filas):
+            # De esta temporada, si es de las últimas filas y coinciden rival y tanteo con el calendario.
+            este = {}
+            if len(filas) - i <= len(jugados):
+                for m in jugados:
+                    casa = m['local'] == e['id']
+                    riv = next(x for x in equipos if x['id'] == (m['visitante'] if casa else m['local']))
+                    if clave(riv['entrenador']) == clave(h['ent']) and (m['tdL'], m['tdV']) == ((h['f'], h['c']) if casa else (h['c'], h['f'])):
+                        este = {'jornada': m['jornada'], 'rivalId': riv['id']}
+            for n in h['muertos']:
+                k = clave_jug(n)
+                t = {'equipo': e['id'], 'nombreEquipo': e['nombre'], 'n': h['n'], 'nombre': n, 'rival': h['rival'], 'ent': h['ent'], 'f': h['f'], 'c': h['c'], **este}
+                v = viejas.pop((e['id'], e['nombre'], h['n'], k), None)
+                if v:
+                    t.update({x: v[x] for x in ('ficha', 'num', 'mato', 'cuenta') if x in v})
+                elif not primera:
+                    ps = plantilla.get(e['id'], [])
+                    j = [p for p in ps if clave_jug(p['nombre']) == k] or [p for p in ps if len(k) > 3 and (k in clave(p['nombre']) or len(clave(p['nombre'])) > 3 and clave(p['nombre']) in k)]
+                    if len(j) == 1:
+                        t['ficha'] = {x: y for x, y in j[0].items() if x not in ('baja', 'foto')}
+                    nuevos.append(t)
+                t.update(sabidas.get(f"{e['id']}|{k}", {}) if este else {})
+                out.append(t)
+    # Quién lo mató: el rival al que le suben los muertos en su siguiente hoja, si no hay duda. Las hojas de los
+    # dos equipos pueden llegar en lecturas distintas, así que se guarda cómo estaba la cuenta (`cuenta`).
+    hojaAntes = {e['id']: e['hojaJornada'] for e in antes.get('equipos', [])}
+    for t in nuevos:
+        r = t.get('rivalId')
+        if r and not t.get('mato') and hojaAntes.get(r, 99) < t['jornada']:
+            t['cuenta'] = {clave_jug(p['nombre']): p['kills'] for p in plantilla.get(r, [])}
+    for t in out:
+        riv = next((e for e in equipos if e['id'] == t.get('rivalId')), None)
+        if 'cuenta' not in t or not riv or riv['hojaJornada'] < t['jornada']:
+            continue
+        sube = {p['nombre']: p['kills'] - t['cuenta'].get(clave_jug(p['nombre']), 0) for p in riv['jugadores']}
+        sube = {n: k for n, k in sube.items() if k > 0}
+        muertes = sum((x['equipo'], x['n']) == (t['equipo'], t['n']) for x in out)
+        if len(sube) == 1 and list(sube.values())[0] == muertes and riv['hojaJornada'] == t['jornada']:
+            t['mato'] = next(iter(sube))
+    for t in out:
+        riv = next((e for e in equipos if e['id'] == t.get('rivalId')), None)
+        if 'cuenta' in t and (not riv or riv['hojaJornada'] >= t['jornada']):
+            del t['cuenta']
+    # Equipos que ya no juegan, o que han empezado hoja nueva: sus muertos se quedan.
+    actuales = {(e['id'], e['nombre']) for e in equipos}
+    out += [t for (eq, nom, _n, _k), t in viejas.items() if (eq, nom) not in actuales]
+    return out
+
+
 def principal(salida, cache=None):
     base = os.path.dirname(os.path.abspath(salida))
     try:
@@ -307,6 +394,12 @@ def principal(salida, cache=None):
         ps = calendario(fs[0])
         divs, copas = clasificacion(fs[1])
         hojas = {k: equipo(f) for k, f in zip(ks, fs[2:])}
+        historias = {}
+        for k, f in zip(ks, fs[2:]):
+            try:
+                historias[k] = historial(f)
+            except Exception as err:      # las notas son un extra: nunca paran la lectura
+                print('Notas que no se han podido leer:', k, '-', err)
         for k, f in zip(ks, fs[2:]):
             v = logo(f, os.path.join(base, 'img', 'equipos', k + '.jpg'))
             if v:
@@ -355,11 +448,21 @@ def principal(salida, cache=None):
         i = primero.get((m['jornada'], frozenset((m['local'], m['visitante']))))
         if i:
             m['acta'] = i
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'muertes.json'), encoding='utf8') as f:
+            sabidas = json.load(f)       # leído a mano de las fotos de las actas
+        if any(k not in historias for k in ids):
+            raise RuntimeError('faltan notas de algún equipo')
+        caidos = cementerio(equipos, ps, historias, antes, sabidas)
+    except Exception as err:
+        print('El Cementerio se queda como estaba:', err)
+        caidos = antes.get('cementerio')
     ed = re.search(r'(\d+ª) LIGA', pie)
     datos = {'edicion': ed[1] if ed else '', 'equipos': equipos, 'partidos': ps,
              'kroncha': {'jornada': jor(fcla['nombre']), 'filas': [{'id': clave(f['entrenador']), 'puntos': f['puntos'], 'bajas': f['extra'][0], 'dif': f['extra'][1]} for f in copas['kroncha']]},
              'oficial': {'jornada': jor(fcla['nombre']), 'puntos': {clave(f['entrenador']): f['puntos'] for d in divs for f in d['filas']},
                          'spyke': {clave(f['entrenador']): f['puntos'] for f in copas['spyke']}},
+             **({} if caidos is None else {'cementerio': caidos}),
              'documentos': [a for a in arch if not a['ruta'].startswith(('Actas', 'Equipos', 'Fotos'))]}
     huella = hashlib.sha256(json.dumps(datos, sort_keys=True).encode()).hexdigest()[:16]
     if antes.get('huella') == huella:

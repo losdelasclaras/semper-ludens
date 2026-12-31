@@ -207,6 +207,17 @@ if quien=='ev_x':
     c=bpy.data.curves.new('rip','FONT');c.body='RIP';c.size=.85;c.align_x='CENTER';c.extrude=.03;c.bevel_depth=.008;o=bpy.data.objects.new('rip',c);S.collection.objects.link(o);c.materials.append(NEGRO);o.parent=l;o.location=(0,-.2,1.25);o.rotation_euler=(math.pi/2,0,0)
     casco((.95,-.75,.5),(math.radians(-10),math.radians(-20),math.radians(-30)),mat('cn',(.05,.055,.06),.4,.4,.2,8,(.02,.02,.025)),.62)
     luz((-4,4,3),(0,0,1.2),1500,1.5,(.15,1,.4));luz((4,4,4),(0,0,1.2),900,1.5,(.3,.9,.7));luz((-2.5,-6,4),(0,0,1.2),420,2,(.8,.95,.9));chispas((0,.8,.2),90,3,(.3,1,.5),14,(.01,.025));bpy.ops.mesh.primitive_uv_sphere_add(radius=5,location=(-14,60,24));bpy.context.object.data.materials.append(mat('luna',(.75,.9,.8),emi=2.2));camara((0,-7,1.1),(0,0,1.65),40,(0,-.1,1.4),2.8,900,900)
+if quien=='cementerio':
+    cielo((.03,.08,.07),.5);cesped(12,70000);G=mat('piedra',(.22,.23,.22),.85,0,.8,5,(.09,.1,.09))
+    def lapida(x,y,rx,ry,rz,e=1,cruz=False):
+        if cruz: pr=[(-.22,0),(.22,0),(.22,1.35),(.8,1.35),(.8,1.8),(.22,1.8),(.22,2.5),(-.22,2.5),(-.22,1.8),(-.8,1.8),(-.8,1.35),(-.22,1.35)]
+        else: pr=[(-.75,0),(.75,0),(.75,1.4)]+[(.75*math.cos(a),1.4+.75*math.sin(a)) for a in [math.pi*k/24 for k in range(1,24)]]+[(-.75,1.4)]
+        n=len(pr);l=malla('l',[(a,-.17,z) for a,z in pr]+[(a,.17,z) for a,z in pr],[list(range(n)),list(range(2*n-1,n-1,-1))]+[(k,k+n,(k+1)%n+n,(k+1)%n) for k in range(n)],G,False);l.modifiers.new('b','BEVEL').width=.045
+        l.rotation_euler=[math.radians(v) for v in(rx,ry,rz)];l.location=(x,y,-.06);l.scale=(e,)*3;return l
+    for x,y,rx,ry,rz,e,k in((1.5,0,-5,3,8,1.15,0),(3.6,1.6,-3,-6,-12,1.1,1),(-1.1,2.2,-6,-4,14,1.1,0),(5.6,3.6,-4,5,-8,1.1,0),(1.6,4.4,-3,3,4,1.15,1),(-3.6,4.2,-5,6,16,1.1,1),(-.9,7,-3,-3,3,1.2,0),(3.9,7.4,-4,4,-6,1.2,0),(-5.6,7.6,-3,-5,10,1.2,0),(7.6,7.8,-3,-4,-9,1.2,1)): lapida(x,y,rx,ry,rz,e,k)
+    casco((2.55,-.75,.5),(math.radians(-10),math.radians(-20),math.radians(-30)),ROJO,.66);casco((-.2,1.35,.45),(math.radians(-8),math.radians(16),math.radians(24)),AZUL,.6)
+    luz((-5,6,4),(0,2,1),2200,2,(.15,1,.45));luz((7,6,5),(2,2,1),1500,2,(.3,.8,.9));luz((-2,-6,5),(1.5,0,1.1),620,2,(.85,.95,.9));chispas((1,1.5,.2),130,5,(.3,1,.5),14,(.01,.025))
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=5,location=(16,70,21));bpy.context.object.data.materials.append(mat('luna',(.8,.92,.85),emi=2.2));camara((0,-8,1.5),(.6,0,1.75),36,(1.5,-.2,1.3),3.2,1200,800)
 if quien=='ev_k':
     cielo((.1,.01,.015),.4);bpy.ops.mesh.primitive_plane_add(size=60);bpy.context.object.data.materials.append(mat('me',(.03,.012,.01),.3,0,.2,2,(.06,.02,.016)));M=mat('dado',(.8,.76,.65),.35,coat=.5);t=M.node_tree;im=t.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load('/tmp/3d/cal.png');t.links.new(im.outputs[0],t.nodes['Principled BSDF'].inputs['Base Color'])
     for l_,r_,e_ in(((0,0,1.35),(math.radians(24),math.radians(-20),math.radians(24)),1.9),((-1.9,2.2,.6),(0,0,.5),1.15),((2.2,2.6,.6),(0,0,-.35),1.15)):

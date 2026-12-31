@@ -4578,6 +4578,480 @@
    "pedro": 4
   }
  },
+ "cementerio": [
+  {
+   "equipo": "miguel",
+   "nombreEquipo": "Polesus Tails",
+   "n": 11,
+   "nombre": "Chisquín II",
+   "rival": "Heritage Legends",
+   "ent": "Yoni",
+   "f": 2,
+   "c": 2
+  },
+  {
+   "equipo": "miguel",
+   "nombreEquipo": "Polesus Tails",
+   "n": 13,
+   "nombre": "Pequerrín II",
+   "rival": "The Real Heritage Legends",
+   "ent": "Rober",
+   "f": 2,
+   "c": 0,
+   "jornada": 2,
+   "rivalId": "rober"
+  },
+  {
+   "equipo": "keko",
+   "nombreEquipo": "La Cuadrilla Garrafa",
+   "n": 14,
+   "nombre": "Jozelito",
+   "rival": "Polesus Tails",
+   "ent": "Miguel",
+   "f": 2,
+   "c": 0,
+   "jornada": 4,
+   "rivalId": "miguel"
+  },
+  {
+   "equipo": "nico",
+   "nombreEquipo": "The Heartless Short Boys",
+   "n": 1,
+   "nombre": "De Vito",
+   "rival": "Polesus Tails",
+   "ent": "Miguel",
+   "f": 0,
+   "c": 2
+  },
+  {
+   "equipo": "nico",
+   "nombreEquipo": "The Heartless Short Boys",
+   "n": 13,
+   "nombre": "Xavi",
+   "rival": "La Cuadrilla Garrafa",
+   "ent": "Keko",
+   "f": 0,
+   "c": 2,
+   "jornada": 2,
+   "rivalId": "keko",
+   "num": "8",
+   "mato": "Avispao"
+  },
+  {
+   "equipo": "rober",
+   "nombreEquipo": "The Real Heritage Legends",
+   "n": 8,
+   "nombre": "A-",
+   "rival": "La Cuadrilla Garrafa",
+   "ent": "Keko",
+   "f": 1,
+   "c": 0
+  },
+  {
+   "equipo": "cebo",
+   "nombreEquipo": "Unión Ovetense",
+   "n": 7,
+   "nombre": "Wardell Jr",
+   "rival": "Loz Chicoz del Zur",
+   "ent": "Alfonso",
+   "f": 1,
+   "c": 1
+  },
+  {
+   "equipo": "tnt",
+   "nombreEquipo": "Zapatillazo de Madre",
+   "n": 1,
+   "nombre": "Febril",
+   "rival": "Real Ogriedo",
+   "ent": "Corte",
+   "f": 1,
+   "c": 0
+  },
+  {
+   "equipo": "tnt",
+   "nombreEquipo": "Zapatillazo de Madre",
+   "n": 2,
+   "nombre": "Cosa",
+   "rival": "Orco Rosso Team",
+   "ent": "Godax",
+   "f": 1,
+   "c": 1
+  },
+  {
+   "equipo": "tnt",
+   "nombreEquipo": "Zapatillazo de Madre",
+   "n": 8,
+   "nombre": "Cansado",
+   "rival": "Blood GymBros",
+   "ent": "Víctor",
+   "f": 1,
+   "c": 0
+  },
+  {
+   "equipo": "tnt",
+   "nombreEquipo": "Zapatillazo de Madre",
+   "n": 14,
+   "nombre": "Maniaco",
+   "rival": "Meatballs Club",
+   "ent": "Xose",
+   "f": 2,
+   "c": 0,
+   "jornada": 4,
+   "rivalId": "xose"
+  },
+  {
+   "equipo": "xose",
+   "nombreEquipo": "Meatballs Club",
+   "n": 7,
+   "nombre": "Doña Mordisquitos",
+   "rival": "Incorruptus Chigreitars",
+   "ent": "Keko",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "xose",
+   "nombreEquipo": "Meatballs Club",
+   "n": 14,
+   "nombre": "Doña Mordisquitos",
+   "rival": "La Cuadrilla Garrafa",
+   "ent": "Keko",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "xose",
+   "nombreEquipo": "Meatballs Club",
+   "n": 14,
+   "nombre": "Putrefacto",
+   "rival": "La Cuadrilla Garrafa",
+   "ent": "Keko",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "xose",
+   "nombreEquipo": "Meatballs Club",
+   "n": 25,
+   "nombre": "Putri-Lola",
+   "rival": "Zapatillazo de Madre",
+   "ent": "T'n'T",
+   "f": 0,
+   "c": 2,
+   "jornada": 4,
+   "rivalId": "tnt"
+  },
+  {
+   "equipo": "alfonso",
+   "nombreEquipo": "Loz Chicoz del Zur",
+   "n": 5,
+   "nombre": "Jazkor",
+   "rival": "Asturcones de Chueca",
+   "ent": "Pizo",
+   "f": 0,
+   "c": 2
+  },
+  {
+   "equipo": "alfonso",
+   "nombreEquipo": "Loz Chicoz del Zur",
+   "n": 11,
+   "nombre": "Zlatan Krujecraneoz",
+   "rival": "Villaboys Gym Club",
+   "ent": "Víctor",
+   "f": 1,
+   "c": 1,
+   "jornada": 1,
+   "rivalId": "victor",
+   "num": "9",
+   "mato": "Burpees"
+  },
+  {
+   "equipo": "alfonso",
+   "nombreEquipo": "Loz Chicoz del Zur",
+   "n": 12,
+   "nombre": "Jorgrak Joio'eztupido",
+   "rival": "The Good Nurgle",
+   "ent": "Jaime",
+   "f": 1,
+   "c": 0,
+   "jornada": 2,
+   "rivalId": "jaime",
+   "num": "1",
+   "mato": "Duque Baconn von Putrefact"
+  },
+  {
+   "equipo": "jaime",
+   "nombreEquipo": "The Good Nurgle",
+   "n": 3,
+   "nombre": "El Conde Cebollius Llorón",
+   "rival": "Blood GymBros",
+   "ent": "Víctor",
+   "f": 3,
+   "c": 1
+  },
+  {
+   "equipo": "jaime",
+   "nombreEquipo": "The Good Nurgle",
+   "n": 6,
+   "nombre": "Pústulo",
+   "rival": "Real Ogriedo",
+   "ent": "Corte",
+   "f": 0,
+   "c": 1
+  },
+  {
+   "equipo": "jaime",
+   "nombreEquipo": "The Good Nurgle",
+   "n": 12,
+   "nombre": "Grasilio",
+   "rival": "Loz Chicoz del Zur",
+   "ent": "Alfonso",
+   "f": 0,
+   "c": 1,
+   "jornada": 2,
+   "rivalId": "alfonso",
+   "num": "11",
+   "mato": "Zurnok Patearriñonez"
+  },
+  {
+   "equipo": "chuster",
+   "nombreEquipo": "Amos del Chusterfugio",
+   "n": 8,
+   "nombre": "Sunfyre",
+   "rival": "Zuertudoz Vacilonez",
+   "ent": "",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "chuster",
+   "nombreEquipo": "Amos del Chusterfugio",
+   "n": 16,
+   "nombre": "Meraxes",
+   "rival": "The Good Nurgle",
+   "ent": "Jaime",
+   "f": 1,
+   "c": 2,
+   "jornada": 4,
+   "rivalId": "jaime"
+  },
+  {
+   "equipo": "jesus",
+   "nombreEquipo": "Parque Sauriásico",
+   "n": 3,
+   "nombre": "Alberto S. Aurio",
+   "rival": "Polesus Tails",
+   "ent": "Miguel",
+   "f": 1,
+   "c": 2,
+   "jornada": 3,
+   "rivalId": "miguel",
+   "num": "4",
+   "mato": "Parrondo"
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 3,
+   "nombre": "Maestro Joao",
+   "rival": "Amos del Chusterfugio",
+   "ent": "Chúster",
+   "f": 2,
+   "c": 1
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 6,
+   "nombre": "Elton John",
+   "rival": "Ratazas Pi´ratas",
+   "ent": "Jaime",
+   "f": 2,
+   "c": 1
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 10,
+   "nombre": "Eldelbar II",
+   "rival": "Pequeños Bastardos",
+   "ent": "Marcos",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 10,
+   "nombre": "Grande Marlaska",
+   "rival": "Pequeños Bastardos",
+   "ent": "Marcos",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 12,
+   "nombre": "Leonardo Dantés II",
+   "rival": "Zuertudoz Vacilonez",
+   "ent": "Alfonso",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 12,
+   "nombre": "Carmen de Maireneaux",
+   "rival": "Zuertudoz Vacilonez",
+   "ent": "Alfonso",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 12,
+   "nombre": "Paco Porras",
+   "rival": "Zuertudoz Vacilonez",
+   "ent": "Alfonso",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "pizo",
+   "nombreEquipo": "Asturcones de Chueca",
+   "n": 26,
+   "nombre": "Alcornoque",
+   "rival": "Meatballs Club",
+   "ent": "Xose",
+   "f": 2,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 1,
+   "nombre": "El Emisario",
+   "rival": "Chuster's Inquisition",
+   "ent": "Chúster",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 4,
+   "nombre": "El Administrador",
+   "rival": "Ape Prominence",
+   "ent": "Barri",
+   "f": 1,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 4,
+   "nombre": "El Artista",
+   "rival": "Ape Prominence",
+   "ent": "Barri",
+   "f": 1,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 9,
+   "nombre": "Baba-Yaga",
+   "rival": "Zuertudoz Vacilonez",
+   "ent": "Alfonso",
+   "f": 1,
+   "c": 2
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 12,
+   "nombre": "El Veterano",
+   "rival": "Snotling de Gijón",
+   "ent": "Xose",
+   "f": 5,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 17,
+   "nombre": "El compositor II",
+   "rival": "Frente Popular de Altdorf",
+   "ent": "Corte",
+   "f": 1,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 18,
+   "nombre": "RH-II",
+   "rival": "Burus Mortis",
+   "ent": "Txarli",
+   "f": 2,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 18,
+   "nombre": "RH+",
+   "rival": "Burus Mortis",
+   "ent": "Txarli",
+   "f": 2,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 21,
+   "nombre": "Lagherta",
+   "rival": "Minas Tur B.C.",
+   "ent": "Marilú",
+   "f": 2,
+   "c": 1
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 23,
+   "nombre": "Linfocito",
+   "rival": "Ratazas Pi´ratas",
+   "ent": "Jaime",
+   "f": 3,
+   "c": 2
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 33,
+   "nombre": "El Veterano III",
+   "rival": "Polesus Tails",
+   "ent": "Miguel",
+   "f": 2,
+   "c": 2
+  },
+  {
+   "equipo": "yoni",
+   "nombreEquipo": "The Heritage Legends",
+   "n": 37,
+   "nombre": "Mengele",
+   "rival": "Villaboys Gym Club",
+   "ent": "Víctor",
+   "f": 1,
+   "c": 2,
+   "jornada": 4,
+   "rivalId": "victor"
+  }
+ ],
  "documentos": [
   {
    "ruta": "",
@@ -5020,6 +5494,6 @@
    "id": "17Ot7No_2ZrpDKHCo-70uQeKKMGhXH1Eq"
   }
  ],
- "huella": "332e4ffc7ae76f14",
- "actualizado": "2026-12-31T15:24+00:00"
+ "huella": "c6a02256ebae002c",
+ "actualizado": "2026-12-31T19:32+00:00"
 }

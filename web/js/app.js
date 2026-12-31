@@ -1,7 +1,7 @@
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos', 'acta', 'directo', 'unir'];
+const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'cementerio', 'documentos', 'acta', 'directo', 'unir'];
 const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
 const enWeb = location.hostname.endsWith('.github.io'), enApk = /; wv\)/.test(navigator.userAgent);
 // La app con avisos (la que tiene «Movil») también sabe imprimir. Si se publica otra APK, se sube APK_ULTIMA en config.js.
@@ -25,7 +25,7 @@ const logo = (e, gira) => /^img\/equipos\/[\w-]+\.jpg\?v=\w+$/.test(e.logo || ''
 // Foto que haya puesto el entrenador en el Drive; si no, el casco con los colores de su equipo.
 const BASES = ['alfonso', 'cebo', 'chuster', 'corte', 'jaime', 'jesus', 'keko', 'miguel', 'nico', 'pedro', 'pizo', 'rober', 'tnt', 'victor', 'xose', 'yoni'];
 const foto = (j, e) => { const suya = /^img\/jugadores\/[\w-]+\.jpg\?v=\w+$/.test(j.foto || '');
-  return `<span class="foto"><img src="${suya ? j.foto : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✕'}</span></span>`; };
+  return `<span class="foto"><img src="${suya ? j.foto : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✚'}</span></span>`; };
 const chip = (e, sub) => `<button class="eqn" data-eq="${esc(e.id)}">${logo(e)}<span><b>${esc(e.nombre)}</b><small>${esc(sub ?? `${e.entrenador}, ${e.raza}`)}</small></span></button>`;
 
 // Subidas («+MO» entre las habilidades adquiridas) y bajadas (columna Lesiones de la hoja).
@@ -33,6 +33,13 @@ const cambio = (j, k) => (j.adquiridas.match(new RegExp('\\+' + k + '(?![A-ZÁÉ
 const atributos = j => `<dl class="atr">${['MO', 'FU', 'AG', 'AR'].map(k => { const c = cambio(j, k); return `<div${c ? ` class="${c > 0 ? 'sube' : 'baja'}"` : ''}><dt>${k}</dt><dd class="num">${+j[k.toLowerCase()]}${c ? `<small>${c > 0 ? '▲ +' : '▼ −'}${Math.abs(c)}</small>` : ''}</dd></div>`; }).join('')}</dl>`;
 const heridas = j => { const h = [...Object.entries(j.lesiones || {}).map(([k, v]) => `${v.replace('-', '−')} ${k.toUpperCase()}`), j.persistente && `Lesión persistente ${j.persistente}`].filter(Boolean); return h.length ? `<p class="herida"><b>Heridas permanentes:</b> ${esc(h.join(', '))}</p>` : ''; };
 
+const caidos = id => (D.cementerio || []).filter(t => !id || t.equipo === id).sort((a, b) => b.n - a.n);
+function tumba(t) {
+  const e = eq(t.equipo), f = t.ficha, n = f?.num && /^\d+$/.test(f.num) ? f.num : t.num;
+  const h = f ? [[f.td, 'TD', 'TD'], [f.her, 'baja', 'bajas'], [f.kills, 'muerto', 'muertos'], [f.comp, 'pase', 'pases'], [f.int, 'intercepción', 'intercepciones'], [f.mje, 'MVP', 'MVP']].filter(x => x[0] > 0).map(x => `${+x[0]} ${x[0] === 1 ? x[1] : x[2]}`) : [];
+  return `<article class="tumba">${e ? logo(e) : ''}<b>${esc(t.nombre)}</b><small>${esc([n && `Nº ${n}`, f?.posicion, t.nombreEquipo].filter(Boolean).join(', '))}</small>
+${f ? `<p class="num">${+f.pe}<small>PE</small></p><p>${esc(h.join(', ') || 'Se fue sin estrenarse')}</p>` : ''}<p>${t.jornada ? `Jornada ${+t.jornada}, ante` : 'Cayó ante'} ${esc(t.rival)} <span class="tanteo">(${+t.f} – ${+t.c})</span></p>${t.mato ? `<p class="mato">Lo mató ${esc(t.mato)}</p>` : ''}</article>`;
+}
 const jugadores = () => D.equipos.flatMap(e => e.jugadores.map(j => ({ ...j, e })));
 const jornadas = () => [...new Set(D.partidos.map(m => m.jornada))];
 const abierta = () => jornadas().find(j => D.partidos.some(m => m.jornada === j && !m.jugado));
@@ -58,6 +65,7 @@ ${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornad
 ${boton('acta', 'Crear acta', 'Apunta tu partido mientras juegas')}
 ${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
 ${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
+${boton('cementerio', 'Cementerio', D.cementerio?.length ? `${D.cementerio.length} caídos en el campo` : 'Los caídos de la liga')}
 ${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : apkVieja ? '<p class="baja-apk"><a href="https://github.com/losdelasclaras/semper-ludens/raw/main/web/semper-ludens.apk">Actualizar la app: ahora avisa con el móvil bloqueado</a></p>' : ''}`;
 }
 const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.tdV : m.tdV - m.tdL) > 0 ? ' class="gana"' : '';
@@ -93,12 +101,20 @@ ${heridas(j)}${j.baja ? '<p class="lesion">Lesionado: se pierde el próximo part
     return `<button class="sec" data-eq="">Todos los equipos</button><div class="ficha">${logo(e)}<div><h2>${esc(e.nombre)}</h2><p>${esc(`${e.entrenador}, ${e.raza}. División ${e.division}`)}</p></div></div>
 <div class="datos">${dato(`${r.v}-${r.em}-${r.d}`, 'V-E-D')}${dato(r.pts, 'Puntos')}${dato(mil(e.valoracion), 'Valoración')}${dato(mil(e.tesoreria), 'Tesorería')}${dato(+e.segundas, 'Segundas oport.')}${dato(+e.hinchas, 'Hinchas')}${dato(e.medico ? 'Sí' : 'No', 'Médico')}</div>
 <h3>Plantilla</h3><ul class="plan">${e.jugadores.map(jug).join('')}</ul><p class="nota">Plantilla tras la jornada ${+e.hojaJornada}, con las estadísticas acumuladas de cada jugador. <a href="${drive(e.hoja)}" target="_blank" rel="noopener">Ver la hoja original</a></p>
-<section class="jor mas"><h3>Sus partidos</h3>${ps.map(fila).join('')}</section>`;
+<section class="jor mas"><h3>Sus partidos</h3>${ps.map(fila).join('')}</section>${caidos(e.id).length ? `<section class="mas"><h3>Sus caídos</h3><div class="tumbas">${caidos(e.id).map(tumba).join('')}</div></section>` : ''}`;
   },
   jugadores() {
     const js = jugadores();
     const rk = (t, k) => { const f = js.filter(j => j[k] > 0).sort((a, b) => b[k] - a[k] || b.pe - a.pe).slice(0, 10); return f.length ? `<section><h3>${t}</h3><ol>${f.map(j => `<li><div>${foto(j, j.e)}<span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}, ${esc(j.e.nombre)}</small></span><span class="num">${j[k]}</span></div><i style="width:${j[k] / f[0][k] * 100}%"></i></li>`).join('')}</ol></section>` : ''; };
     return `<h2>Mejores jugadores</h2><p class="nota arriba">Jugadores en activo, con lo acumulado en su hoja de equipo, temporadas anteriores incluidas.</p><div class="rk">${rk('Puntos de estrella', 'pe')}${rk('Touchdowns', 'td')}${rk('Bajas causadas', 'her')}${rk('Pases', 'comp')}${rk('Intercepciones', 'int')}${rk('MVP', 'mje')}</div>`;
+  },
+  cementerio() {
+    const t = caidos(), hoy = t.filter(x => x.jornada).sort((a, b) => b.jornada - a.jornada), viejos = t.filter(x => !x.jornada);
+    const grupos = [...new Set(viejos.map(x => x.nombreEquipo))].map(n => viejos.filter(x => x.nombreEquipo === n)).sort((a, b) => b.length - a.length);
+    return `<div class="lema"><h2>Cementerio</h2><p>${t.length ? `Aquí descansan ${t.length} jugadores. Ninguno en paz.` : 'Todavía no hay nadie enterrado. Dadle tiempo.'}</p></div>
+${hoy.length ? `<h3>Caídos esta temporada</h3><div class="tumbas">${hoy.map(tumba).join('')}</div>` : ''}
+${grupos.length ? `<h3 class="mas">De temporadas anteriores</h3>${grupos.map(g => `<details><summary>${esc(g[0].nombreEquipo)}<small>${g.length === 1 ? '1 caído' : `${g.length} caídos`}</small></summary><div class="tumbas">${g.map(tumba).join('')}</div></details>`).join('')}` : ''}
+<p class="nota">Salen de las notas de cada hoja de equipo. De quien muera a partir de ahora se guardarán también su puesto y sus números. De los anteriores, la hoja solo conserva el nombre y el partido.</p>`;
   },
   documentos() {
     const g = {}; for (const a of D.documentos) { const r = a.ruta.split('/').filter(Boolean); (g[r[0] || 'La liga'] ||= {})[r.slice(1).join(' / ')] ||= []; g[r[0] || 'La liga'][r.slice(1).join(' / ')].push(a); }

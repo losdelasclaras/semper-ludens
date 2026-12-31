@@ -69,7 +69,7 @@ const Acta = (() => {
   const jornada = a => a.j ? `Jornada ${a.j}` : 'Play-off';
   const partes = p => [p.t && `${p.t} TD`, p.p && `${p.p} ${p.p === 1 ? 'pase' : 'pases'}`, p.i && `${p.i} INT`, p.m && 'MVP', ...p.hc.map(h => `H+(${h})`), ...p.hr.map(h => `H−(${h})`), p.sec, p.k.length && `Calaveras: ${calav(p)}`, p.sub && `Sube: ${p.sub}`].filter(Boolean);
   const vacio = p => !partes(p).length && !p.x;
-  // Plantilla de la hoja (sin los muertos, que llevan una cruz en el número) más lo que se añada a mano.
+  // Plantilla de la hoja (sin los lesionados, que llevan un «+» en lugar del número) más lo que se añada a mano.
   function gente(i) {
     const e = C.eq(i ? A.v : A.l), js = A.e[i].js;
     const hoja = e.jugadores.filter(j => /^\d+$/.test(j.num)).map(j => ({ hoja: j, p: js.find(p => p.n === j.num && p.nom === j.nombre) || { n: j.num, nom: j.nombre } }));
@@ -128,7 +128,7 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
     } else {
       const eqq = i => { const s = A.e[i], e = eq(i ? A.v : A.l); return `<section><h3>${esc(e.nombre)}</h3><div class="campos">${NUMS.map(([k, t]) => `<label>${t}<input type="number" inputmode="numeric" data-c="${i}.${k}" value="${s[k] ?? ''}"${k === 'tf' ? ` placeholder="${final(s) ?? ''}"` : ''}></label>`).join('')}</div>${TXT.map(([k, t]) => `<label class="largo">${t}<textarea rows="2" maxlength="600" data-c="${i}.${k}">${esc(s[k])}</textarea></label>`).join('')}</section>`; };
       c = `<div class="campos"><label>Entrada de público (miles)<input type="number" inputmode="numeric" data-c="ent" value="${A.ent ?? ''}"></label><label>¿Alguien concedió?<select data-c="conc"><option value="0">No</option>${[1, 2].map(n => `<option value="${n}"${A.conc === n ? ' selected' : ''}>Concede ${esc(eq(n === 1 ? A.l : A.v).nombre)}</option>`).join('')}</select></label></div><div class="divs">${eqq(0)}${eqq(1)}</div><div id="repaso">${repaso()}</div>
-${N?.meta?.estado === 'enviada' ? '<div class="enviada"><b>Acta enviada</b><p>El organizador la tiene en «Crear acta», apartado «Actas enviadas». Si corriges algo, a él también le cambia.</p></div>' : ''}<p class="fila">${N?.meta?.estado === 'enviada' ? '<button class="pri" data-a="avisaorg">Avisar por WhatsApp</button>' : '<button class="pri" data-a="enviar">Enviar el acta</button>'}<button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p><p class="fila"><button class="pel" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez para borrarla' : 'Borrar esta acta'}</button></p>`;
+${N?.meta?.estado === 'enviada' ? '<div class="enviada"><b>Acta enviada</b><p>El organizador la tiene en «Crear acta», apartado «Actas enviadas». Si corriges algo, a él también le cambia.</p></div>' : ''}<p class="fila">${N?.meta?.estado === 'enviada' ? '<button class="pri" data-a="avisaorg">Avisar por WhatsApp</button>' : '<button class="pri" data-a="enviar">Enviar el acta</button>'}<button class="sec" data-a="cronica">Escribir la crónica</button><button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p><p class="fila"><button class="pel" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez para borrarla' : 'Borrar esta acta'}</button></p>`;
     }
     const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${N ? `<p>${m?.directo ? '<b class="vivo">En directo</b> ' : ''}Acta compartida: lo que apunte cualquiera de los dos se ve al momento.</p>` : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="${m?.directo ? 'sec' : 'pri'}" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
     return `${cartel(A)}${nube}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}`;
@@ -169,6 +169,14 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
   const di = t => { const x = $('#dicho') || $('#dichoN'); if (x) x.textContent = t; };
   const diN = t => { const x = $('#dichoN'); if (x) x.textContent = t; };
 
+  // Crónica: se puede retocar antes de mandarla. «Otra versión» cambia la redacción, no los hechos.
+  let cro = null;
+  function cronica(a, jugadas, enl) {
+    cro = { a, jugadas, enl, n: 0 }; quien = null;
+    $('#ventana').innerHTML = `<div class="tit"><h3>Crónica del partido</h3><button class="sec" data-a="croFin">Cerrar</button></div><p class="nota arriba">Los hechos salen del acta. Puedes cambiar lo que quieras antes de enviarla.</p><textarea id="cro" rows="16" aria-label="Texto de la crónica"></textarea><p class="fila"><button class="pri" data-a="croManda">Enviar por WhatsApp</button><button class="sec" data-a="croOtra">Otra versión</button><button class="sec" data-a="croCopia">Copiar</button></p><p class="aviso" id="croDi" role="status"></p>`;
+    redacta(); if (!$('#ventana').open) $('#ventana').showModal();
+  }
+  const redacta = () => { const { a, jugadas, enl, n } = cro; $('#cro').value = Cronica.escribe({ a, e: [C.eq(a.l), C.eq(a.v)], td: [td(a, 0), td(a, 1)], jugadas, version: n }) + (enl ? `\n\nActa completa: ${enl}` : ''); $('#cro').scrollTop = 0; };
   async function manda(t) {
     if (M) return M.comparte(t);
     if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -244,7 +252,7 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
     const { a, jugadas, estado } = V.x, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = V.x.directo && reciente(V.x);
-    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : estado === 'enviada' ? '<b>Acta enviada</b>' : '<b>Acta sin terminar</b>'}</p>${completa(a, `${C.enApk ? '' : '<button class="pri" data-a="imprimeV">Imprimir o guardar en PDF</button>'}`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${foto({ num: y.n, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l))}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc(eq(y.e ? a.v : a.l).nombre)}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : estado === 'enviada' ? '<b>Acta enviada</b>' : '<b>Acta sin terminar</b>'}</p>${completa(a, `${C.enApk ? '' : '<button class="sec" data-a="imprimeV">Imprimir o guardar en PDF</button>'}<button class="pri" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${foto({ num: y.n, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l))}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc(eq(y.e ? a.v : a.l).nombre)}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
   }
   function unir(resto) {
     const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
@@ -268,8 +276,15 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     else if (a === 'imprimeV') { const n = document.title, x = V.x.a; document.title = C.eq(x.l).entrenador + ' vs ' + C.eq(x.v).entrenador; M ? M.imprime(document.title) : print(); document.title = n; }
     else if (a === 'avisos' && M) { if (M.siguiendo(V.id)) M.deja(V.id); else M.sigue(V.id, C.eq(V.x.a.l).nombre, C.eq(V.x.a.v).nombre); }
     else if (a === 'avisos') { if (son) { son.close(); son = null; } else { son = new AudioContext(); suena(false); if (self.Notification?.permission === 'default') Notification.requestPermission(); } C.repinta(); }
+    else if (a === 'cronicaV') cronica(V.x.a, V.x.jugadas, V.x.directo && reciente(V.x) ? '' : `${sitio()}#directo/${V.id}`);
+    else if (a === 'cronicaR') cronica(C.recibida, [], '');
+    else if (a === 'croFin') $('#ventana').close();
+    else if (a === 'croOtra') { cro.n++; redacta(); }
+    else if (a === 'croManda') manda($('#cro').value.trim());
+    else if (a === 'croCopia') navigator.clipboard.writeText($('#cro').value.trim()).then(() => { $('#croDi').textContent = 'Copiada. Pégala donde quieras.'; }, () => { $('#cro').select(); $('#croDi').textContent = 'No se ha podido copiar sola. El texto está seleccionado: cópialo tú.'; });
     else if (a === 'pasaV') manda(`${nombres(V.x.a)}, en directo:\n${sitio()}#directo/${V.id}`);
     else if (!A) return;
+    else if (a === 'cronica') cronica(sinVacios(A), buenas(N?.meta?.jugadas || []), N?.meta?.estado === 'enviada' ? `${sitio()}#directo/${N.id}` : '');
     else if (a === 'invita') conNube(() => manda(`Rellena conmigo el acta de ${nombres(A)}:\n${sitio()}#unir=${N.id}.${N.llave}`));
     else if (a === 'directo') { const si = !N?.meta?.directo; conNube(async () => { await pon({ directo: si }); if (N.meta) N.meta.directo = si; C.repinta(); }); }
     else if (a === 'avisaorg') manda(`${resumen(A)}\n${sitio()}#directo/${N.id}`);
@@ -321,7 +336,7 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
         if (C.recibida === undefined) return '<p class="aviso">Abriendo el acta…</p>';
         if (!C.recibida) return '<h2>No se ha podido abrir el acta</h2><p>El enlace está incompleto. Pide que te lo envíen otra vez.</p>';
         const k = id(C.recibida), mia = lee(k), igual = mia && JSON.stringify(mia) === JSON.stringify(C.recibida);
-        return completa(C.recibida, `${C.enApk ? '' : '<button class="pri" data-a="imprime">Imprimir o guardar en PDF</button>'}${igual ? `<a class="sec bot" href="#acta/${k}">Volver a rellenarla</a>` : `<button class="sec" data-a="recibe">${mia ? 'Cambiar la que tengo aquí por esta' : 'Seguir rellenándola en este dispositivo'}</button>`}`);
+        return completa(C.recibida, `${C.enApk ? '' : '<button class="pri" data-a="imprime">Imprimir o guardar en PDF</button>'}<button class="sec" data-a="cronicaR">Escribir la crónica</button>${igual ? `<a class="sec bot" href="#acta/${k}">Volver a rellenarla</a>` : `<button class="sec" data-a="recibe">${mia ? 'Cambiar la que tengo aquí por esta' : 'Seguir rellenándola en este dispositivo'}</button>`}`);
       }
       if ((m = /^\/(\d+)-([a-z0-9]+)-([a-z0-9]+)$/.exec(resto)) && C.eq(m[2]) && C.eq(m[3]) && m[2] !== m[3]) {
         if (!A || id(A) !== resto.slice(1)) { suelta(); A = lee(resto.slice(1)) || nueva(+m[1], m[2], m[3]); lado = 0; }
