@@ -1,7 +1,7 @@
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos', 'acta'];
+const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos', 'acta', 'directo', 'unir'];
 const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
 const enWeb = location.hostname.endsWith('.github.io'), enApk = /; wv\)/.test(navigator.userAgent);
 let D = null, T = null, fallo = false, equipo = null, copa = 'spyke';
@@ -34,7 +34,10 @@ const heridas = j => { const h = [...Object.entries(j.lesiones || {}).map(([k, v
 const jugadores = () => D.equipos.flatMap(e => e.jugadores.map(j => ({ ...j, e })));
 const jornadas = () => [...new Set(D.partidos.map(m => m.jornada))];
 const abierta = () => jornadas().find(j => D.partidos.some(m => m.jornada === j && !m.jugado));
+let vivos = [], vigila = false;
 function marcador() {
+  if (vivos.length) { const x = vivos[0], lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
+    return `<a id="marcador" href="${vivos.length > 1 ? '#acta' : `#directo/${esc(x.id)}`}">${lado(eq(x.l))}<div><b class="vivo">En directo</b><span class="num">${+x.tl} – ${+x.tv}</span><small>${vivos.length > 1 ? `y ${vivos.length - 1} más` : 'Pulsa para seguirlo'}</small></div>${lado(eq(x.v), 1)}</a>`; }
   const ult = D.partidos.filter(m => m.jugado), m = ult[ult.length - 1] || D.partidos[0];
   if (!m) return '';
   const L = eq(m.local), V = eq(m.visitante), lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
@@ -57,8 +60,9 @@ const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.
   const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : m.jugado ? '' : '<small>Crear acta</small>'}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
   return m.acta ? `<a class="par" href="${drive(m.acta)}" target="_blank" rel="noopener">${dentro}</a>` : m.jugado ? `<div class="par">${dentro}</div>` : `<a class="par" href="#acta/${esc(Acta.clave(m.jornada, m.local, m.visitante))}">${dentro}</a>`; };
 
+const ctx = () => ({ D, eq, esc, logo, foto, enApk, repinta: pinta });
 const PINTA = {
-  acta: resto => Acta.pinta(resto, { D, eq, esc, logo, foto, enApk, repinta: pinta }),
+  acta: resto => Acta.pinta(resto, ctx()), directo: resto => Acta.pinta(resto, ctx(), 'directo'), unir: resto => Acta.pinta(resto, ctx(), 'unir'),
   clasificacion() {
     const divs = [...new Set(D.equipos.map(e => e.division))], k = D.kroncha;
     const tabla = d => `<section><h3>${esc(d)}</h3><table><thead><tr><th class="i"></th><th class="i">Equipo</th><th>PJ</th><th>V</th><th>E</th><th>D</th><th>Pts</th></tr></thead><tbody>${Liga.division(d, T, D.partidos).map((r, i, l) => `<tr${i === l.length - 1 ? ' class="corte"' : ''}><td class="i num">${i + 1}</td><td class="i">${chip(r.e)}</td><td>${r.pj}</td><td>${r.v}</td><td>${r.em}</td><td>${r.d}</td><td class="num">${r.pts}</td></tr>`).join('')}</tbody></table></section>`;
@@ -104,6 +108,8 @@ function pinta() {
   $('#cab').hidden = !v; document.body.classList.toggle('inicio', !v);
   if (!D) { $('#main').innerHTML = `<p class="aviso">${fallo ? 'No se han podido cargar los datos. Comprueba la conexión y vuelve a abrir la app.' : 'Cargando la liga…'}</p>`; return; }
   $('#titulo').textContent = `${D.edicion} Liga de Blood Bowl`.trim();
+  if (!['acta', 'directo', 'unir'].includes(v)) Acta.fuera();
+  if (!vigila) { vigila = true; Acta.vigila(ctx(), l => { vivos = l; if (!location.hash.slice(1)) pinta(); }); }
   const f = new Date(D.actualizado);
   $('#main').innerHTML = (v ? PINTA[v](h.slice(s.length)) : inicio()) + `<p class="pie">Datos del Drive de la liga. Último cambio recogido el ${f.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} a las ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.${fallo ? ' Ahora no hay conexión y puede faltar lo más reciente.' : ''}</p>`;
 }

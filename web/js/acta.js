@@ -6,6 +6,7 @@ const Acta = (() => {
   const NUMS = [['val', 'Valoración (miles)'], ['fama', 'FAMA'], ['ti', 'Tesoro inicial (miles)'], ['rec', 'Recaudación (miles)'], ['tf', 'Tesoro final (miles)'], ['ffi', 'FF inicial'], ['ff', 'FF final']];
   const TXT = [['adq', 'Adquisiciones'], ['inc', 'Incentivos'], ['obs', 'Observaciones']];
   let C, A = null, lado = 0, quien = null, seguro = false;
+  let N = null, reloj = 0, pendiente = false, V = null, vivos = [];   // N: acta compartida; V: la que se está viendo en directo
   const $ = s => document.querySelector(s);
   const id = a => `${a.j}-${a.l}-${a.v}`, caja = k => 'acta:' + k;
   const entre = (n, a, b) => Number.isFinite(+n) && n !== '' && n !== null ? Math.min(b, Math.max(a, Math.round(+n))) : null;
@@ -24,7 +25,40 @@ const Acta = (() => {
   }
   const nueva = (j, l, v) => { const s = e => ({ js: [], val: e.valoracion, ti: e.tesoreria, ffi: e.hinchas }); return limpia({ j, l, v, e: [s(C.eq(l)), s(C.eq(v))] }); };
   const lee = k => { try { return limpia(JSON.parse(localStorage.getItem(caja(k)))); } catch { return null; } };
-  const guarda = () => { try { localStorage.setItem(caja(id(A)), JSON.stringify(A)); } catch { /* sin sitio o en privado */ } };
+  const guarda = () => { try { localStorage.setItem(caja(id(A)), JSON.stringify(A)); } catch { /* sin sitio o en privado */ } if (N) { clearTimeout(reloj); reloj = setTimeout(sube, 500); } };
+  const copia = a => limpia(JSON.parse(JSON.stringify(a)));
+  const sinVacios = a => { const b = copia(a); b.e.forEach(s => { s.js = s.js.filter(p => !vacio(p)); }); return b; };
+  const lazo = k => { try { return JSON.parse(localStorage.getItem('nube:' + k)); } catch { return null; } };
+  const ata = (k, x) => { try { if (x) localStorage.setItem('nube:' + k, JSON.stringify(x)); else localStorage.removeItem('nube:' + k); } catch { /* en privado */ } };
+  function sube() {
+    clearTimeout(reloj); reloj = 0; if (!N || !A) return;
+    const b = sinVacios(A), c = Nube.cambios(N.base, b); if (!c.campos.length) return;
+    N.base = b; Nube.escribe(N.id, c, N.meta?.jugadas).catch(e => { console.warn('nube', e); di('No se ha podido guardar en la base de datos. Lo apuntado sigue en este dispositivo.'); });
+  }
+  // Lo último que la base de datos ha confirmado: al volver, lo que falte respecto a eso se sube otra vez.
+  const confirma = b => { ata(id(A), { id: N.id, llave: N.llave, mia: N.mia, base: b }); };
+  function suelta() { if (!N) return; if (reloj) sube(); N.fin(); N = null; }
+  function conecta() {
+    const k = id(A), x = Nube.lista() && lazo(k); if (!x || N?.id === x.id) return;
+    suelta(); const n = N = { ...x, base: limpia(x.base) || sinVacios(A), meta: null, fin() {} };
+    sube();
+    n.fin = Nube.oye(x.id, (d, subiendo) => {
+      if (N !== n) return;
+      if (!d) { n.fin(); N = null; ata(k, null); return C.repinta(); }
+      n.meta = { directo: d.directo, estado: d.estado, jugadas: d.jugadas || [] };
+      if (reloj) return sube();
+      const a = limpia(Nube.vuelve(d)); if (!a) return;
+      const igual = n.pintada && JSON.stringify(sinVacios(A)) === JSON.stringify(a) && n.pintada === d.estado + d.directo; n.pintada = d.estado + d.directo;
+      n.base = copia(a); if (!subiendo) confirma(n.base); if (igual) return; A = a; try { localStorage.setItem(caja(k), JSON.stringify(A)); } catch { /* en privado */ }
+      suave();
+    }, e => { console.warn('nube', e); di('Sin conexión con la base de datos. Lo apuntado se guarda en este dispositivo.'); });
+  }
+  // No se repinta mientras alguien escribe o tiene abierta la ficha de un jugador.
+  function suave() { if ($('#ventana').open || $('#main').contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) pendiente = true; else { pendiente = false; C.repinta(); } }
+  addEventListener('pagehide', () => { if (reloj) sube(); });
+  document.addEventListener('focusout', () => setTimeout(() => pendiente && suave(), 350));
+  async function comparte(directo) { if (N) return N; const k = id(A), x = await Nube.crea(sinVacios(A), nuevaDe(A), directo); ata(k, x); conecta(); return N; }
+  const nuevaDe = a => limpia({ j: a.j, l: a.l, v: a.v });
   const borradores = () => { try { return Object.keys(localStorage).filter(k => k.startsWith('acta:')).map(k => lee(k.slice(5))).filter(Boolean); } catch { return []; } };
 
   const suma = (s, k) => s.js.reduce((n, p) => n + (Array.isArray(p[k]) ? p[k].length : p[k]), 0);
@@ -40,7 +74,7 @@ const Acta = (() => {
     const hoja = e.jugadores.filter(j => /^\d+$/.test(j.num)).map(j => ({ hoja: j, p: js.find(p => p.n === j.num && p.nom === j.nombre) || { n: j.num, nom: j.nombre } }));
     return [...hoja, ...js.filter(p => !hoja.some(h => h.p === p)).map(p => ({ p }))];
   }
-  const ficha = (n, nom, x) => { const js = A.e[lado].js; let p = js.find(q => q.n === n && q.nom === nom); if (!p) js.push(p = { n, nom, p: 0, i: 0, t: 0, m: 0, hc: [], hr: [], k: [], sec: '', sub: '', x: x ? 1 : 0 }); return p; };
+  const ficha = (n, nom, x = quien?.x) => { const js = A.e[lado].js; let p = js.find(q => q.n === n && q.nom === nom); if (!p) js.push(p = { n, nom, p: 0, i: 0, t: 0, m: 0, hc: [], hr: [], k: [], sec: '', sub: '', x: x ? 1 : 0 }); return p; };
 
   async function empaqueta(a) {
     const b = new TextEncoder().encode(JSON.stringify(a, (k, v) => v === null || v === '' || v === 0 && k !== 'j' || Array.isArray(v) && !v.length ? undefined : v));
@@ -64,10 +98,23 @@ const Acta = (() => {
     const { esc, D, eq, logo } = C, b = borradores(), tiene = new Set(b.map(id)), pend = D.partidos.filter(m => !m.jugado);
     const f = (a, sub) => `<a class="par" href="#acta/${esc(id(a))}"><span>${logo(eq(a.l))}${esc(eq(a.l).nombre)}</span><span class="num">VS<small>${sub}</small></span><span>${logo(eq(a.v), 1)}${esc(eq(a.v).nombre)}</span></a>`;
     const op = `<option value="">Elige equipo</option>` + [...D.equipos].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es')).map(e => `<option value="${esc(e.id)}">${esc(e.nombre)}</option>`).join('');
+    if (Nube.lista()) enNube();
     return `<h2>Acta de partido</h2><p class="nota arriba">Elige tu partido y ve apuntando mientras jugáis. Se guarda sola en este dispositivo. Al acabar, se la envías al organizador.</p>
 ${b.length ? `<section class="jor"><h3>Empezadas en este dispositivo</h3>${b.map(a => f(a, 'Seguir')).join('')}</section>` : ''}
 ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jornada ${+j}</h3>${pend.filter(m => m.jornada === j).map(m => ({ j, l: m.local, v: m.visitante })).filter(a => !tiene.has(id(a))).map(a => f(a, 'Crear acta')).join('') || '<p class="nota">Ya las tienes todas empezadas.</p>'}</section>`).join('')}
-<section class="jor"><h3>Play-off u otro partido</h3><div class="campos"><label>Local<select id="otroL">${op}</select></label><label>Visitante<select id="otroV">${op}</select></label></div><p class="fila"><button class="pri" data-a="otro">Crear acta</button></p><p class="aviso" id="otroAviso" role="status"></p></section>`;
+<section class="jor"><h3>Play-off u otro partido</h3><div class="campos"><label>Local<select id="otroL">${op}</select></label><label>Visitante<select id="otroV">${op}</select></label></div><p class="fila"><button class="pri" data-a="otro">Crear acta</button></p><p class="aviso" id="otroAviso" role="status"></p></section>${Nube.lista() ? '<div id="enNube"><p class="aviso">Buscando actas enviadas…</p></div>' : ''}`;
+  }
+  const deNube = d => { const a = limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: Array.isArray(d.jugadas) ? d.jugadas : [], ms: d.cambiada?.toMillis?.() || 0 }; };
+  // Un directo que lleva seis horas sin moverse se da por olvidado.
+  const reciente = x => x && Date.now() - x.ms < 6 * 3600e3;
+  async function enNube() {
+    let h; const { esc, eq, logo } = C;
+    try {
+      const l = (await Nube.busca('estado', 'enviada')).map(deNube).filter(Boolean).sort((x, y) => y.ms - x.ms), v = vivos;
+      const f = x => `<a class="par" href="#directo/${esc(x.id)}"><span>${logo(eq(x.a.l))}${esc(eq(x.a.l).nombre)}</span><span class="num">${td(x.a, 0)} – ${td(x.a, 1)}<small>${jornada(x.a)}</small></span><span>${logo(eq(x.a.v), 1)}${esc(eq(x.a.v).nombre)}</span></a>`;
+      h = (v.length ? `<section class="jor"><h3>En directo ahora</h3>${v.map(f).join('')}</section>` : '') + `<section class="jor"><h3>Actas enviadas</h3>${l.map(f).join('') || '<p class="nota">Todavía no hay ninguna.</p>'}</section>`;
+    } catch { h = '<p class="aviso">No se han podido cargar las actas enviadas. Comprueba la conexión.</p>'; }
+    const x = $('#enNube'); if (x) x.innerHTML = h;
   }
 
   function editar() {
@@ -80,9 +127,10 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
     } else {
       const eqq = i => { const s = A.e[i], e = eq(i ? A.v : A.l); return `<section><h3>${esc(e.nombre)}</h3><div class="campos">${NUMS.map(([k, t]) => `<label>${t}<input type="number" inputmode="numeric" data-c="${i}.${k}" value="${s[k] ?? ''}"${k === 'tf' ? ` placeholder="${final(s) ?? ''}"` : ''}></label>`).join('')}</div>${TXT.map(([k, t]) => `<label class="largo">${t}<textarea rows="2" maxlength="600" data-c="${i}.${k}">${esc(s[k])}</textarea></label>`).join('')}</section>`; };
       c = `<div class="campos"><label>Entrada de público (miles)<input type="number" inputmode="numeric" data-c="ent" value="${A.ent ?? ''}"></label><label>¿Alguien concedió?<select data-c="conc"><option value="0">No</option>${[1, 2].map(n => `<option value="${n}"${A.conc === n ? ' selected' : ''}>Concede ${esc(eq(n === 1 ? A.l : A.v).nombre)}</option>`).join('')}</select></label></div><div class="divs">${eqq(0)}${eqq(1)}</div><div id="repaso">${repaso()}</div>
-<p class="fila"><button class="pri" data-a="enviar">Enviar el acta</button><button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p><p class="fila"><button class="pel" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez para borrarla' : 'Borrar esta acta'}</button></p>`;
+${N?.meta?.estado === 'enviada' ? '<div class="enviada"><b>Acta enviada</b><p>El organizador la tiene en «Crear acta», apartado «Actas enviadas». Si corriges algo, a él también le cambia.</p></div>' : ''}<p class="fila">${N?.meta?.estado === 'enviada' ? '<button class="pri" data-a="avisaorg">Avisar por WhatsApp</button>' : '<button class="pri" data-a="enviar">Enviar el acta</button>'}<button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p><p class="fila"><button class="pel" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez para borrarla' : 'Borrar esta acta'}</button></p>`;
     }
-    return `${cartel(A)}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}`;
+    const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${N ? `<p>${m?.directo ? '<b class="vivo">En directo</b> ' : ''}Acta compartida: lo que apunte cualquiera de los dos se ve al momento.</p>` : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="${m?.directo ? 'sec' : 'pri'}" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
+    return `${cartel(A)}${nube}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}`;
   }
   function repaso() {
     const f = [], n = i => C.eq(i ? A.v : A.l).nombre;
@@ -95,14 +143,14 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
   }
 
   // El acta entera, con las mismas columnas que la hoja oficial.
-  function completa(a, botones) {
+  function completa(a, botones, medio = '') {
     const { esc, eq } = C, k = n => n === null ? '–' : `${n}K`, v = n => n ?? '–';
     const t = i => { const s = a.e[i], e = eq(i ? a.v : a.l), js = s.js.filter(p => !vacio(p)).sort((x, y) => (+x.n || 99) - (+y.n || 99));
       return `<section class="hoja"><h3>${esc(e.nombre)}</h3><p>${esc(`${i ? 'Visitante' : 'Local'}. ${e.entrenador}, ${e.raza}. Valoración ${k(s.val)}`)}</p>
 <dl>${[['Tesoro inicial', k(s.ti)], ['Recaudación', k(s.rec)], ['Tesoro final', k(final(s))], ['FF inicial', v(s.ffi)], ['FF final', v(s.ff)], ['FAMA', v(s.fama)]].map(([x, y]) => `<div><dt>${x}</dt><dd>${y}</dd></div>`).join('')}</dl>
 <div class="desliza"><table><thead><tr><th class="i">Nº</th><th class="i">Jugador</th><th>Pase</th><th>INT</th><th>TD</th><th>MVP</th><th class="i">Heridas</th><th>Calav.</th><th class="i">Subidas</th></tr></thead><tbody>${js.map(p => `<tr><td class="i">${esc(p.n)}</td><td class="i">${esc(p.nom)}</td><td>${p.p || ''}</td><td>${p.i || ''}</td><td>${p.t || ''}</td><td>${p.m ? 'X' : ''}</td><td class="i">${esc([...p.hc.map(h => `H+(${h})`), ...p.hr.map(h => `H−(${h})`), p.sec].filter(Boolean).join(' '))}</td><td>${calav(p) || ''}</td><td class="i">${esc(p.sub)}</td></tr>`).join('') || '<tr><td class="i" colspan="9">Sin nada apuntado</td></tr>'}</tbody></table></div>
 ${TXT.filter(([x]) => s[x]).map(([x, y]) => `<p><b>${y}:</b> ${esc(s[x])}</p>`).join('')}</section>`; };
-    return `${cartel(a)}<p class="nota arriba">${a.ent === null ? '' : `Entrada: ${a.ent}K. `}${a.conc ? esc(`Partido concedido por ${eq(a.conc === 1 ? a.l : a.v).nombre}. `) : ''}H+: herida causada. H−: herida recibida.</p><div class="divs hojas">${t(0)}${t(1)}</div><p class="fila noimp">${botones}</p><p class="aviso noimp" id="dicho" role="status"></p>`;
+    return `${cartel(a)}${medio}<p class="nota arriba">${a.ent === null ? '' : `Entrada: ${a.ent}K. `}${a.conc ? esc(`Partido concedido por ${eq(a.conc === 1 ? a.l : a.v).nombre}. `) : ''}H+: herida causada. H−: herida recibida.</p><div class="divs hojas">${t(0)}${t(1)}</div><p class="fila noimp">${botones}</p><p class="aviso noimp" id="dicho" role="status"></p>`;
   }
 
   function ventana() {
@@ -117,13 +165,66 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     if (!d.open) d.showModal();
   }
   const cierra = () => { if (!A) return; A.e.forEach(s => { s.js = s.js.filter(p => !vacio(p)); }); guarda(); C.repinta(); };
-  const di = t => { const x = $('#dicho'); if (x) x.textContent = t; };
+  const di = t => { const x = $('#dicho') || $('#dichoN'); if (x) x.textContent = t; };
+  const diN = t => { const x = $('#dichoN'); if (x) x.textContent = t; };
+
+  async function manda(t) {
+    if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    location.href = 'https://wa.me/?text=' + encodeURIComponent(t);
+  }
+  const sitio = () => location.origin + location.pathname, nombres = a => `${C.eq(a.l).nombre} - ${C.eq(a.v).nombre}`;
+  async function conNube(fn) {
+    diN('Conectando…');
+    try { await comparte(false); await fn(); diN(''); } catch (e) { console.warn('nube', e); diN('No se ha podido conectar. Comprueba la conexión y vuelve a intentarlo. Lo apuntado sigue en este dispositivo.'); }
+  }
+  const pon = campos => Nube.escribe(N.id, { campos: Object.entries(campos).map(([k, v]) => [[k], v]) });
 
   async function envia(copiar) {
+    if (Nube.lista() && !copiar) {
+      di('Enviando…');
+      try { await comparte(false); sube(); await Promise.race([pon({ estado: 'enviada', directo: false }), new Promise((_, no) => setTimeout(no, 12000))]); N.meta = { ...N.meta, estado: 'enviada', directo: false }; return C.repinta(); }
+      catch (e) { console.warn('nube', e); di('No hay conexión con la base de datos. Envíala con un enlace.'); }
+    }
     const u = await enlace(A), t = resumen(A);
     if (copiar) { try { await navigator.clipboard.writeText(`${t}\n${u}`); di('Copiado. Pégalo donde quieras enviarlo.'); } catch { di(`No se ha podido copiar. Este es el enlace: ${u}`); } return; }
-    if (navigator.share) { try { await navigator.share({ text: `${t}\n${u}` }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-    location.href = 'https://wa.me/?text=' + encodeURIComponent(`${t}\n${u}`);
+    manda(`${t}\n${u}`);
+  }
+
+  // Directo: marcador, jugadas según se apuntan y el acta debajo.
+  const frase = x => ({ t: `¡Touchdown de ${x.nom}!`, p: `Pase completado de ${x.nom}`, i: `Intercepción de ${x.nom}`, m: `${x.nom}, MVP del partido`, hc: `${x.nom} causa una herida: ${GRAV(x.d).toLowerCase()}`, hr: `${x.nom} cae: ${GRAV(x.d).toLowerCase()}`, k: `${x.nom} falla un bloqueo con calavera` })[x.k];
+  const buenas = l => l.map(x => ({ ms: entre(x?.ms, 0, 9e15) || 0, e: x?.e === 1 ? 1 : 0, k: x?.k, n: txt(x?.n, 4), nom: txt(x?.nom, 60), d: entre(x?.d, 0, 16) || 0 })).filter(x => ['t', 'p', 'i', 'm', 'hc', 'hr', 'k'].includes(x.k)).sort((a, b) => a.ms - b.ms);
+  let son = null;
+  function suena(td) { if (!son) return; const t = son.currentTime; (td ? [523, 659, 784, 1047] : [880]).forEach((f, i) => { const o = son.createOscillator(), g = son.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.25, t + i * .14); g.gain.exponentialRampToValueAtTime(.001, t + i * .14 + .3); o.connect(g).connect(son.destination); o.start(t + i * .14); o.stop(t + i * .14 + .32); }); navigator.vibrate?.(td ? [120, 60, 240] : 90); }
+  function anuncia(x) {
+    const t = frase(x), sub = `${nombres(V.x.a)}: ${td(V.x.a, 0)} – ${td(V.x.a, 1)}`, c = $('#canto');
+    c.innerHTML = `<b>${C.esc(t)}</b><span>${C.esc(sub)}</span>`; c.hidden = false; clearTimeout(c.t); c.t = setTimeout(() => { c.hidden = true; }, 6000);
+    suena(x.k === 't');
+    if (document.hidden && son && self.Notification?.permission === 'granted') navigator.serviceWorker?.ready.then(r => r.showNotification(t, { body: sub, icon: 'img/logo-192.png', tag: 'directo' })).catch(() => {});
+  }
+  function directo(resto) {
+    const i = resto.slice(1), { esc, foto, eq } = C;
+    if (!Nube.lista() || !/^[a-z0-9]{16,40}$/.test(i)) return '<h2>Este enlace no es válido</h2><p>Pide que te lo envíen otra vez.</p>';
+    if (V?.id !== i) {
+      V?.fin(); const v = V = { id: i, x: undefined, vistas: null, fin() {} };
+      v.fin = Nube.oye(i, d => { if (V !== v) return; v.x = d && deNube({ id: i, ...d }); let nuevas = [];
+        if (v.x) { v.x.jugadas = buenas(v.x.jugadas); const c = y => `${y.ms}${y.k}${y.nom}`; if (v.vistas) nuevas = v.x.jugadas.filter(y => !v.vistas.has(c(y))); v.vistas = new Set(v.x.jugadas.map(c)); v.nuevas = new Set(nuevas.map(c)); }
+        C.repinta(); if (nuevas.length) anuncia(nuevas.find(y => y.k === 't') || nuevas[nuevas.length - 1]); }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
+    }
+    if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
+    if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
+    const { a, jugadas, estado } = V.x, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = V.x.directo && reciente(V.x);
+    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : estado === 'enviada' ? '<b>Acta enviada</b>' : '<b>Acta sin terminar</b>'}</p>${completa(a, `${C.enApk ? '' : '<button class="pri" data-a="imprimeV">Imprimir o guardar en PDF</button>'}`, `${enV ? `<p class="fila noimp"><button class="sec" data-a="avisos">${son ? 'Quitar los avisos' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(`${y.ms}${y.k}${y.nom}`) ? ' nueva' : ''}">${foto({ num: y.n, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l))}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc(eq(y.e ? a.v : a.l).nombre)}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+  }
+  function unir(resto) {
+    const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
+    if (!Nube.lista() || !m) return '<h2>Este enlace no es válido</h2><p>Pide que te lo envíen otra vez.</p>';
+    if (C.uniendo !== resto) {
+      C.uniendo = resto; C.malUnir = false;
+      Nube.une(m[1], m[2]).then(x => new Promise((si, no) => { const fin = Nube.oye(m[1], d => { fin2(); const a = d && limpia(Nube.vuelve(d)); if (a) si([x, a]); else no(Error('no está')); }, no), fin2 = () => setTimeout(() => fin(), 0); }))
+        .then(([x, a]) => { suelta(); const k = id(a), mio = lazo(k); if (mio?.id !== x.id) ata(k, x); A = a; try { localStorage.setItem(caja(k), JSON.stringify(a)); } catch { /* en privado */ } lado = 0; C.uniendo = null; location.replace('#acta/' + k); })
+        .catch(e => { console.warn('nube', e); C.malUnir = true; C.repinta(); });
+    }
+    return C.malUnir ? '<h2>No se ha podido abrir el acta</h2><p>Comprueba la conexión y vuelve a abrir el enlace. Si sigue igual, pide que te lo envíen otra vez.</p>' : '<p class="aviso">Entrando en el acta…</p>';
   }
 
   document.addEventListener('click', e => {
@@ -133,17 +234,24 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     if (a === 'otro') { const l = $('#otroL').value, v = $('#otroV').value; if (!l || !v || l === v) $('#otroAviso').textContent = 'Elige dos equipos distintos.'; else location.hash = `acta/0-${l}-${v}`; }
     else if (a === 'recibe') { A = C.recibida; guarda(); lado = 0; location.hash = 'acta/' + id(A); }
     else if (a === 'imprime') { const n = document.title; document.title = C.eq(C.recibida.l).entrenador + ' vs ' + C.eq(C.recibida.v).entrenador; print(); document.title = n; }
+    else if (a === 'imprimeV') { const n = document.title, x = V.x.a; document.title = C.eq(x.l).entrenador + ' vs ' + C.eq(x.v).entrenador; print(); document.title = n; }
+    else if (a === 'avisos') { if (son) { son.close(); son = null; } else { son = new AudioContext(); suena(false); if (self.Notification?.permission === 'default') Notification.requestPermission(); } C.repinta(); }
+    else if (a === 'pasaV') manda(`${nombres(V.x.a)}, en directo:\n${sitio()}#directo/${V.id}`);
     else if (!A) return;
+    else if (a === 'invita') conNube(() => manda(`Rellena conmigo el acta de ${nombres(A)}:\n${sitio()}#unir=${N.id}.${N.llave}`));
+    else if (a === 'directo') { const si = !N?.meta?.directo; conNube(async () => { await pon({ directo: si }); if (N.meta) N.meta.directo = si; C.repinta(); }); }
+    else if (a === 'avisaorg') manda(`${resumen(A)}\n${sitio()}#directo/${N.id}`);
+    else if (a === 'siguenos') manda(`${nombres(A)}, en directo:\n${sitio()}#directo/${N.id}`);
     else if (a === 'lado') { lado = +b.dataset.n; C.repinta(); $('[role=tab][aria-selected=true]')?.focus(); }
     else if (a === 'jugador') { quien = { n: b.dataset.n, nom: b.dataset.nom }; ventana(); }
-    else if (a === 'mas') { const nom = $('#masNom').value.trim(), n = $('#masN').value.trim(); if (!nom) return $('#masNom').focus(); quien = { n: n || '*', nom }; ficha(quien.n, nom, 1).x = 1; guarda(); ventana(); }
+    else if (a === 'mas') { const nom = $('#masNom').value.trim(), n = $('#masN').value.trim(); if (!nom) return $('#masNom').focus(); quien = { n: n || '*', nom, x: 1 }; ficha(quien.n, nom, 1).x = 1; guarda(); ventana(); }
     else if (p && (a === 'mas1' || a === 'menos')) { const k = b.dataset.k; p[k] = Math.max(0, Math.min(99, p[k] + (a === 'menos' ? -1 : 1))); guarda(); ventana(); $(`#ventana [data-a=${a}][data-k=${k}]`).focus(); }
     else if (p && a === 'quita') { p[b.dataset.k].splice(+b.dataset.i, 1); guarda(); ventana(); }
     else if (p && a === 'fuera') { A.e[lado].js = A.e[lado].js.filter(q => q !== p); $('#ventana').close(); }
     else if (a === 'cierra') $('#ventana').close();
     else if (a === 'enviar') envia(); else if (a === 'copiar') envia(true);
     else if (a === 'ver') empaqueta(A).then(z => { location.hash = 'acta=' + z; });
-    else if (a === 'borrar') { if (!seguro) { seguro = true; C.repinta(); } else { seguro = false; localStorage.removeItem(caja(id(A))); A = null; location.hash = 'acta'; } }
+    else if (a === 'borrar') { if (!seguro) { seguro = true; C.repinta(); } else { seguro = false; const k = id(A), x = N; if (N) { N.fin(); N = null; if (x.mia) Nube.borra(x.id).catch(() => {}); ata(k, null); } localStorage.removeItem(caja(k)); A = null; location.hash = 'acta'; } }
   });
   document.addEventListener('change', e => {
     const h = e.target.dataset?.h; if (!h || !A || !quien) return;
@@ -166,10 +274,15 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
 
   return {
     clave: (j, l, v) => id({ j, l, v }),
-    pinta(resto, ctx) {
+    // Partidos que se están retransmitiendo, para la portada.
+    vigila(ctx, fn) { C = Object.assign(C || {}, ctx); if (Nube.lista()) Nube.sigueDirectos(l => { vivos = l.map(deNube).filter(reciente).sort((x, y) => y.ms - x.ms); fn(vivos.map(x => ({ id: x.id, l: x.a.l, v: x.a.v, j: x.a.j, tl: td(x.a, 0), tv: td(x.a, 1) }))); }); },
+    fuera() { suelta(); if (V) { V.fin(); V = null; } },
+    pinta(resto, ctx, vista = 'acta') {
       C = Object.assign(C || {}, ctx); let m;
+      if (vista !== 'directo' && V) { V.fin(); V = null; }
+      if (vista !== 'acta') { suelta(); return vista === 'directo' ? directo(resto) : unir(resto); }
       if (resto[0] === '=') {
-        A = null;
+        suelta(); A = null;
         if (C.cod !== resto) { C.cod = resto; C.recibida = undefined; abre(resto.slice(1)).catch(() => null).then(a => { if (C.cod === resto) { C.recibida = a; C.repinta(); } }); }
         if (C.recibida === undefined) return '<p class="aviso">Abriendo el acta…</p>';
         if (!C.recibida) return '<h2>No se ha podido abrir el acta</h2><p>El enlace está incompleto. Pide que te lo envíen otra vez.</p>';
@@ -177,10 +290,11 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
         return completa(C.recibida, `${C.enApk ? '' : '<button class="pri" data-a="imprime">Imprimir o guardar en PDF</button>'}${igual ? `<a class="sec bot" href="#acta/${k}">Volver a rellenarla</a>` : `<button class="sec" data-a="recibe">${mia ? 'Cambiar la que tengo aquí por esta' : 'Seguir rellenándola en este dispositivo'}</button>`}`);
       }
       if ((m = /^\/(\d+)-([a-z0-9]+)-([a-z0-9]+)$/.exec(resto)) && C.eq(m[2]) && C.eq(m[3]) && m[2] !== m[3]) {
-        if (!A || id(A) !== resto.slice(1)) { A = lee(resto.slice(1)) || nueva(+m[1], m[2], m[3]); lado = 0; }
+        if (!A || id(A) !== resto.slice(1)) { suelta(); A = lee(resto.slice(1)) || nueva(+m[1], m[2], m[3]); lado = 0; }
+        conecta();
         return editar();
       }
-      A = null; return elegir();
+      suelta(); A = null; return elegir();
     },
   };
 })();
