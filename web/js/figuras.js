@@ -25,3 +25,4 @@ const FIGURAS = [
   'victor-khorngor', 'victor-sanguinario', 'xose-espectro', 'xose-golem', 'xose-lobogris', 'xose-necrofago', 'xose-zombi', 'yoni-siervo',
   'yoni-vblitzer', 'yoni-vcorredor', 'yoni-vlanzador',
 ];
+if (typeof module !== 'undefined') module.exports = { PUESTOS };

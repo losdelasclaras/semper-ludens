@@ -178,7 +178,13 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     $('#ventana').innerHTML = `<div class="tit"><h3>Crónica del partido</h3><button class="sec" data-a="croFin">Cerrar</button></div><p class="nota arriba">Los hechos salen del acta. Puedes cambiar lo que quieras antes de enviarla.</p><textarea id="cro" rows="16" aria-label="Texto de la crónica"></textarea><p class="fila"><button class="pri" data-a="croManda">Enviar por WhatsApp</button><button class="sec" data-a="croOtra">Otra versión</button><button class="sec" data-a="croCopia">Copiar</button></p><p class="aviso" id="croDi" role="status"></p>`;
     redacta(); if (!$('#ventana').open) $('#ventana').showModal();
   }
-  const redacta = () => { const { a, jugadas, enl, n } = cro; $('#cro').value = Cronica.escribe({ a, e: [C.eq(a.l), C.eq(a.v)], td: [td(a, 0), td(a, 1)], jugadas, version: n }) + (enl ? `\n\nActa completa: ${enl}` : ''); $('#cro').scrollTop = 0; };
+  // Puesto del partido en el calendario y resultados anteriores de cada equipo, para la crónica.
+  function contexto(a) {
+    const ps = C.D.partidos, n = ps.findIndex(m => m.jornada === a.j && m.local === a.l && m.visitante === a.v);
+    const previos = [a.l, a.v].map(q => ps.filter(m => m.jugado && (!a.j || m.jornada < a.j) && (m.local === q || m.visitante === q)).map(m => { const d = (m.tdL - m.tdV) * (m.local === q ? 1 : -1); return d > 0 ? 'v' : d ? 'd' : 'e'; }));
+    return n < 0 ? { previos } : { turno: n, previos };
+  }
+  const redacta = () => { const { a, jugadas, enl, n } = cro; $('#cro').value = Cronica.escribe({ a, e: [C.eq(a.l), C.eq(a.v)], td: [td(a, 0), td(a, 1)], jugadas, version: n, ...contexto(a) }) + (enl ? `\n\nActa completa: ${enl}` : ''); $('#cro').scrollTop = 0; };
   async function manda(t) {
     if (M) return M.comparte(t);
     if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === 'AbortError') return; } }
