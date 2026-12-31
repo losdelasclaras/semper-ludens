@@ -24,6 +24,8 @@ jobs:
           git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Datos del Drive"
           git pull -q --rebase && git push -q
           echo "cambio=si" >> "$GITHUB_OUTPUT"
+      - name: Marcar la versión de cada archivo, para que el navegador no use uno viejo
+        run: sed -i -E 's#(src|href)="((js/|estilo)[^"?]*\.(js|css))"#\1="\2?v='"${GITHUB_SHA::8}"'"#g' web/index.html
       - if: steps.datos.outputs.cambio == 'si' || github.event_name != 'schedule'
         uses: actions/upload-pages-artifact@v3
         with: {path: web}
