@@ -4,6 +4,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0)
 const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos', 'acta', 'directo', 'unir'];
 const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
 const enWeb = location.hostname.endsWith('.github.io'), enApk = /; wv\)/.test(navigator.userAgent);
+// La app con avisos (la que tiene «Movil») también sabe imprimir. Si se publica otra APK, se sube APK_ULTIMA en config.js.
+const sinImprimir = enApk && !self.Movil, apkVieja = enApk && (self.Movil?.version() || 0) < APK_ULTIMA;
 let D = null, T = null, fallo = false, equipo = null, copa = 'spyke';
 const eq = id => D.equipos.find(e => e.id === id);
 const sig = n => (n > 0 ? '+' : '') + n;
@@ -56,13 +58,13 @@ ${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornad
 ${boton('acta', 'Crear acta', 'Apunta tu partido mientras juegas')}
 ${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
 ${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
-${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : ''}`;
+${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : apkVieja ? '<p class="baja-apk"><a href="https://github.com/losdelasclaras/semper-ludens/raw/main/web/semper-ludens.apk">Actualizar la app: ahora avisa con el móvil bloqueado</a></p>' : ''}`;
 }
 const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.tdV : m.tdV - m.tdL) > 0 ? ' class="gana"' : '';
   const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : m.jugado ? '' : '<small>Crear acta</small>'}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
   return m.acta ? `<a class="par" href="${drive(m.acta)}" target="_blank" rel="noopener">${dentro}</a>` : m.jugado ? `<div class="par">${dentro}</div>` : `<a class="par" href="#acta/${esc(Acta.clave(m.jornada, m.local, m.visitante))}">${dentro}</a>`; };
 
-const ctx = () => ({ D, eq, esc, logo, foto, enApk, repinta: pinta });
+const ctx = () => ({ D, eq, esc, logo, foto, enApk: sinImprimir, repinta: pinta });
 const PINTA = {
   acta: resto => Acta.pinta(resto, ctx()), directo: resto => Acta.pinta(resto, ctx(), 'directo'), unir: resto => Acta.pinta(resto, ctx(), 'unir'),
   clasificacion() {

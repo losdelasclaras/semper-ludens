@@ -4,9 +4,23 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'org.semperludens.app'
-        minSdk 24
+        minSdk 26
         targetSdk 34
         versionCode((findProperty('numVersion') ?: '1') as int)
         versionName "1.${findProperty('numVersion') ?: '1'}"
+        // La misma conexión que web/js/config.js.
+        buildConfigField 'String', 'SITIO', '"https://losdelasclaras.github.io/semper-ludens/"'
+        buildConfigField 'String', 'BASE', '"https://firestore.googleapis.com/v1/projects/semper-ludens/databases/(default)/documents"'
+        buildConfigField 'String', 'CLAVE', '"AIzaSyBGU09dfKxNVRv7xYD05k-4QlQyeCumsuQ"'
+        buildConfigField 'long', 'CADA_MS', '30000L'
+    }
+    buildFeatures { buildConfig true }
+    buildTypes {
+        // Solo para las pruebas en el emulador: web y base de datos locales.
+        debug {
+            buildConfigField 'String', 'SITIO', '"http://10.0.2.2:8123/"'
+            buildConfigField 'String', 'BASE', '"http://10.0.2.2:8085/v1/projects/demo-s/databases/(default)/documents"'
+            buildConfigField 'long', 'CADA_MS', '5000L'
+        }
     }
 }

@@ -8,6 +8,7 @@ const Acta = (() => {
   let C, A = null, lado = 0, quien = null, seguro = false;
   let N = null, reloj = 0, pendiente = false, V = null, vivos = [];   // N: acta compartida; V: la que se está viendo en directo
   const $ = s => document.querySelector(s);
+  const M = self.Movil;   // lo que añade la app de Android (Principal.java)
   const id = a => `${a.j}-${a.l}-${a.v}`, caja = k => 'acta:' + k;
   const entre = (n, a, b) => Number.isFinite(+n) && n !== '' && n !== null ? Math.min(b, Math.max(a, Math.round(+n))) : null;
   const txt = (s, n) => String(s ?? '').slice(0, n);
@@ -169,6 +170,7 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
   const diN = t => { const x = $('#dichoN'); if (x) x.textContent = t; };
 
   async function manda(t) {
+    if (M) return M.comparte(t);
     if (navigator.share) { try { await navigator.share({ text: t }); return; } catch (e) { if (e.name === 'AbortError') return; } }
     location.href = 'https://wa.me/?text=' + encodeURIComponent(t);
   }
@@ -242,7 +244,7 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
     const { a, jugadas, estado } = V.x, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = V.x.directo && reciente(V.x);
-    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : estado === 'enviada' ? '<b>Acta enviada</b>' : '<b>Acta sin terminar</b>'}</p>${completa(a, `${C.enApk ? '' : '<button class="pri" data-a="imprimeV">Imprimir o guardar en PDF</button>'}`, `${enV ? `<p class="fila noimp"><button class="sec" data-a="avisos">${son ? 'Quitar los avisos' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${foto({ num: y.n, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l))}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc(eq(y.e ? a.v : a.l).nombre)}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : estado === 'enviada' ? '<b>Acta enviada</b>' : '<b>Acta sin terminar</b>'}</p>${completa(a, `${C.enApk ? '' : '<button class="pri" data-a="imprimeV">Imprimir o guardar en PDF</button>'}`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${foto({ num: y.n, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l))}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc(eq(y.e ? a.v : a.l).nombre)}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
   }
   function unir(resto) {
     const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
@@ -262,8 +264,9 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
     if (a !== 'borrar') seguro = false;
     if (a === 'otro') { const l = $('#otroL').value, v = $('#otroV').value; if (!l || !v || l === v) $('#otroAviso').textContent = 'Elige dos equipos distintos.'; else location.hash = `acta/0-${l}-${v}`; }
     else if (a === 'recibe') { A = C.recibida; guarda(); lado = 0; location.hash = 'acta/' + id(A); }
-    else if (a === 'imprime') { const n = document.title; document.title = C.eq(C.recibida.l).entrenador + ' vs ' + C.eq(C.recibida.v).entrenador; print(); document.title = n; }
-    else if (a === 'imprimeV') { const n = document.title, x = V.x.a; document.title = C.eq(x.l).entrenador + ' vs ' + C.eq(x.v).entrenador; print(); document.title = n; }
+    else if (a === 'imprime') { const n = document.title; document.title = C.eq(C.recibida.l).entrenador + ' vs ' + C.eq(C.recibida.v).entrenador; M ? M.imprime(document.title) : print(); document.title = n; }
+    else if (a === 'imprimeV') { const n = document.title, x = V.x.a; document.title = C.eq(x.l).entrenador + ' vs ' + C.eq(x.v).entrenador; M ? M.imprime(document.title) : print(); document.title = n; }
+    else if (a === 'avisos' && M) { if (M.siguiendo(V.id)) M.deja(V.id); else M.sigue(V.id, C.eq(V.x.a.l).nombre, C.eq(V.x.a.v).nombre); }
     else if (a === 'avisos') { if (son) { son.close(); son = null; } else { son = new AudioContext(); suena(false); if (self.Notification?.permission === 'default') Notification.requestPermission(); } C.repinta(); }
     else if (a === 'pasaV') manda(`${nombres(V.x.a)}, en directo:\n${sitio()}#directo/${V.id}`);
     else if (!A) return;
@@ -300,6 +303,8 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
   });
   $('#ventana').addEventListener('close', cierra);
   $('#ventana').addEventListener('click', e => { if (e.target.id === 'ventana') e.target.close(); });
+
+  addEventListener('movil', e => { if (!V?.x) return; C.repinta(); if (!e.detail) $('#notaAvisos').textContent = 'El móvil no deja que la app muestre notificaciones. Puedes permitirlo en Ajustes, Aplicaciones, Semper Ludens, Notificaciones.'; });
 
   return {
     clave: (j, l, v) => id({ j, l, v }),

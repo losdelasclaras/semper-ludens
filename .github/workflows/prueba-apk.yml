@@ -1,0 +1,32 @@
+name: Probar la APK en un emulador
+# Web, base de datos y Android simulados: comprueba los avisos con el móvil bloqueado.
+on:
+  workflow_dispatch:
+  push: {branches: [main], paths: ['android/**', '.github/workflows/prueba-apk.yml']}
+permissions: {contents: write}
+jobs:
+  prueba:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '21'}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.9'}
+      - run: cd android && gradle --no-daemon -q assembleDebug
+      - name: Preparar el emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SM="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$SM/sdkmanager" --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null
+          echo no | "$SM/avdmanager" create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
+      - name: Probar
+        run: bash android/pruebas/avisos.sh
+      - name: Guardar las capturas
+        if: always()
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          gh release delete prueba-apk --yes --cleanup-tag 2>/dev/null || true
+          ls salida && gh release create prueba-apk salida/* --prerelease --title "Última prueba de la APK" --notes "Interna: capturas y registro del emulador."
