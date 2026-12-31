@@ -22,10 +22,10 @@ const casco = (color, gira) => { const c = /^#[0-9a-f]{6}$/i.test(color) ? color
 <path d="M66 66h46M63 80h45M60 94h40M112 64q3 18-12 32M90 64q3 18-6 32" fill="none" stroke="#dfe4e6" stroke-width="6" stroke-linecap="round"/></svg>`; };
 const color = e => COLORES[[...D.equipos].sort((a, b) => a.id < b.id ? -1 : 1).indexOf(e) % COLORES.length];
 const logo = (e, gira) => /^img\/equipos\/[\w-]+\.jpg\?v=\w+$/.test(e.logo || '') ? `<img class="logo" src="${e.logo}" alt="" decoding="async">` : casco(color(e), gira);
-// Foto que haya puesto el entrenador en el Drive; si no, el casco con los colores de su equipo.
-const BASES = ['alfonso', 'cebo', 'chuster', 'corte', 'jaime', 'jesus', 'keko', 'miguel', 'nico', 'pedro', 'pizo', 'rober', 'tnt', 'victor', 'xose', 'yoni'];
-const foto = (j, e) => { const suya = /^img\/jugadores\/[\w-]+\.jpg\?v=\w+$/.test(j.foto || '');
-  return `<span class="foto"><img src="${suya ? j.foto : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✚'}</span></span>`; };
+// Foto que haya puesto el entrenador en el Drive; si no, el dibujo de su puesto con los colores del equipo; si no lo hay, el casco.
+const dibujo = (j, e) => { const suya = /^img\/jugadores\/[\w-]+\.jpg\?v=\w+$/.test(j.foto || ''), p = (j.posicion || e.jugadores.find(x => x.nombre === j.nombre)?.posicion || '').replace(/^Independiente /, ''), d = `${e.id}-${PUESTOS[p]}`;
+  return suya ? j.foto : FIGURAS.includes(d) ? `img/figuras/${d}.jpg` : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`; };
+const foto = (j, e) => `<span class="foto"><img src="${dibujo(j, e)}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✚'}</span></span>`;
 const chip = (e, sub) => `<button class="eqn" data-eq="${esc(e.id)}">${logo(e)}<span><b>${esc(e.nombre)}</b><small>${esc(sub ?? `${e.entrenador}, ${e.raza}`)}</small></span></button>`;
 
 // Subidas («+MO» entre las habilidades adquiridas) y bajadas (columna Lesiones de la hoja).
@@ -37,7 +37,7 @@ const caidos = id => (D.cementerio || []).filter(t => !id || t.equipo === id).so
 function tumba(t) {
   const e = eq(t.equipo), f = t.ficha, n = f?.num && /^\d+$/.test(f.num) ? f.num : t.num;
   const h = f ? [[f.td, 'TD', 'TD'], [f.her, 'baja', 'bajas'], [f.kills, 'muerto', 'muertos'], [f.comp, 'pase', 'pases'], [f.int, 'intercepción', 'intercepciones'], [f.mje, 'MVP', 'MVP']].filter(x => x[0] > 0).map(x => `${+x[0]} ${x[0] === 1 ? x[1] : x[2]}`) : [];
-  return `<article class="tumba">${e ? logo(e) : ''}<b>${esc(t.nombre)}</b><small>${esc([n && `Nº ${n}`, f?.posicion, t.nombreEquipo].filter(Boolean).join(', '))}</small>
+  return `<article class="tumba">${e && f && PUESTOS[f.posicion] ? `<img class="retrato" src="${dibujo(f, e)}" alt="">` : e ? logo(e) : ''}<b>${esc(t.nombre)}</b><small>${esc([n && `Nº ${n}`, f?.posicion, t.nombreEquipo].filter(Boolean).join(', '))}</small>
 ${f ? `<p class="num">${+f.pe}<small>PE</small></p><p>${esc(h.join(', ') || 'Se fue sin estrenarse')}</p>` : ''}<p>${t.jornada ? `Jornada ${+t.jornada}, ante` : 'Cayó ante'} ${esc(t.rival)} <span class="tanteo">(${+t.f} – ${+t.c})</span></p>${t.mato ? `<p class="mato">Lo mató ${esc(t.mato)}</p>` : ''}</article>`;
 }
 const jugadores = () => D.equipos.flatMap(e => e.jugadores.map(j => ({ ...j, e })));
