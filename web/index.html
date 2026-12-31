@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Semper Ludens</title>
-<meta name="claude:search" content="App del club de juegos Semper Ludens con su liga de Blood Bowl. Muestra clasificación por divisiones, Spyke Cup y Kroncha Cup, jornadas y resultados, equipos con sus plantillas, mejores jugadores y documentos de la liga. Solo lectura: los datos salen de la carpeta de Drive. Se entra por una portada con un estadio de noche, el logo del club, el último resultado y un menú de botones con imágenes de balones, cascos y un trofeo.">
+<meta name="claude:search" content="App del club de juegos Semper Ludens con su liga de Blood Bowl. Muestra clasificación por divisiones, Spyke Cup y Kroncha Cup, jornadas y resultados, equipos con sus plantillas, mejores jugadores y documentos de la liga. Los datos salen de la carpeta de Drive. Permite rellenar el acta de un partido y enviarla. Se entra por una portada con un estadio de noche, el logo del club, el último resultado y un menú de botones con imágenes de balones, cascos y un trofeo.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#3e2018">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="img/logo-192.png"><link rel="apple-touch-icon" href="img/icono.png">
@@ -15,7 +15,9 @@
   <div class="barra"><a href="#" class="vuelta" aria-label="Volver al menú"><img src="img/logo-192.png" alt="" width="44" height="44"><b id="titulo">Liga de Blood Bowl</b></a><a href="#" class="menu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z" fill="currentColor"/></svg>Menú</a></div>
 </header>
 <main id="main"><p class="aviso">Cargando la liga…</p></main>
+<dialog id="ventana" aria-label="Apuntar al jugador"></dialog>
 <script src="js/liga.js"></script>
+<script src="js/acta.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

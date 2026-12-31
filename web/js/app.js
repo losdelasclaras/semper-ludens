@@ -1,7 +1,7 @@
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos'];
+const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos', 'acta'];
 const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
 const enWeb = location.hostname.endsWith('.github.io'), enApk = /; wv\)/.test(navigator.userAgent);
 let D = null, T = null, fallo = false, equipo = null, copa = 'spyke';
@@ -48,15 +48,17 @@ function inicio() {
 <nav class="botones" aria-label="Menú">
 ${boton('clasificacion', 'Clasificación', 'Divisiones, Spyke Cup y Kroncha Cup', `<span class="lideres" aria-hidden="true">${divs.map(d => logo(Liga.division(d, T, D.partidos)[0].e)).join('')}</span>`)}
 ${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornada ${+j}, ${q === 1 ? 'falta 1' : `faltan ${q}`}`)}
+${boton('acta', 'Crear acta', 'Apunta tu partido mientras juegas')}
 ${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
 ${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
 ${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : ''}`;
 }
 const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.tdV : m.tdV - m.tdL) > 0 ? ' class="gana"' : '';
-  const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : ''}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
-  return m.acta ? `<a class="par" href="${drive(m.acta)}" target="_blank" rel="noopener">${dentro}</a>` : `<div class="par">${dentro}</div>`; };
+  const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : m.jugado ? '' : '<small>Crear acta</small>'}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
+  return m.acta ? `<a class="par" href="${drive(m.acta)}" target="_blank" rel="noopener">${dentro}</a>` : m.jugado ? `<div class="par">${dentro}</div>` : `<a class="par" href="#acta/${esc(Acta.clave(m.jornada, m.local, m.visitante))}">${dentro}</a>`; };
 
 const PINTA = {
+  acta: resto => Acta.pinta(resto, { D, eq, esc, logo, foto, enApk, repinta: pinta }),
   clasificacion() {
     const divs = [...new Set(D.equipos.map(e => e.division))], k = D.kroncha;
     const tabla = d => `<section><h3>${esc(d)}</h3><table><thead><tr><th class="i"></th><th class="i">Equipo</th><th>PJ</th><th>V</th><th>E</th><th>D</th><th>Pts</th></tr></thead><tbody>${Liga.division(d, T, D.partidos).map((r, i, l) => `<tr${i === l.length - 1 ? ' class="corte"' : ''}><td class="i num">${i + 1}</td><td class="i">${chip(r.e)}</td><td>${r.pj}</td><td>${r.v}</td><td>${r.em}</td><td>${r.d}</td><td class="num">${r.pts}</td></tr>`).join('')}</tbody></table></section>`;
@@ -98,12 +100,12 @@ ${heridas(j)}${j.baja ? '<p class="lesion">Lesionado: se pierde el próximo part
 };
 
 function pinta() {
-  const h = location.hash.slice(1), v = VISTAS.includes(h) ? h : null;
+  const h = location.hash.slice(1), s = h.split(/[/=]/)[0], v = VISTAS.includes(s) ? s : null;
   $('#cab').hidden = !v; document.body.classList.toggle('inicio', !v);
   if (!D) { $('#main').innerHTML = `<p class="aviso">${fallo ? 'No se han podido cargar los datos. Comprueba la conexión y vuelve a abrir la app.' : 'Cargando la liga…'}</p>`; return; }
   $('#titulo').textContent = `${D.edicion} Liga de Blood Bowl`.trim();
   const f = new Date(D.actualizado);
-  $('#main').innerHTML = (v ? PINTA[v]() : inicio()) + `<p class="pie">Datos del Drive de la liga. Último cambio recogido el ${f.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} a las ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.${fallo ? ' Ahora no hay conexión y puede faltar lo más reciente.' : ''}</p>`;
+  $('#main').innerHTML = (v ? PINTA[v](h.slice(s.length)) : inicio()) + `<p class="pie">Datos del Drive de la liga. Último cambio recogido el ${f.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' })} a las ${f.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.${fallo ? ' Ahora no hay conexión y puede faltar lo más reciente.' : ''}</p>`;
 }
 async function carga() {
   try {
@@ -120,7 +122,7 @@ document.addEventListener('click', e => {
   else if (b) { equipo = b.dataset.eq; if (location.hash === '#equipos') pinta(); else location.hash = 'equipos'; scrollTo(0, 0); }
   else { const a = e.target.closest('a[href^="#"]'); if (a) { equipo = null; scrollTo(0, 0); if (a.hash === location.hash) pinta(); } }
 });
-addEventListener('hashchange', pinta);
+addEventListener('hashchange', () => { $('#ventana').open && $('#ventana').close(); pinta(); });
 document.addEventListener('visibilitychange', () => document.hidden || carga());
 setInterval(() => document.hidden || carga(), 10 * 60e3);
 pinta(); carga();

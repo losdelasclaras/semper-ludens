@@ -156,21 +156,24 @@ if quien=='clasificacion':
     b=balon((2.0,0,2.75),(.3,.25,.5),.62)
     bpy.ops.mesh.primitive_cylinder_add(radius=1.0,depth=.5,vertices=96,location=(2.0,0,-.25));q=bpy.context.object;q.data.materials.append(NEGRO);q.modifiers.new('b','BEVEL').width=.05
     luz((-3,3.5,5),(2,0,1.5),1100,1.5,(1,.75,.45));luz((6,3,4),(2,0,1.5),1000,1.5,(.7,.82,1));luz((-1,-6,5),(2,0,1.5),500,2.5,(1,.94,.85));cielo((.12,.03,.03),.5);bpy.ops.mesh.primitive_plane_add(size=300,location=(0,0,-.5));bpy.context.object.data.materials.append(mat('s',(.035,.016,.012),.35,0,.15,2,(.06,.02,.016)));camara((0,-9.4,1.5),(0.1,0,1.5),46,(2,-.7,1.7),2,1300,760)
-if quien=='documentos':
+if quien in('documentos','acta'):
     ma=mat('madera',(.09,.035,.014),.5,0,.3,3,(.19,.085,.035));ma.node_tree.nodes['Noise Texture'].inputs['Distortion'].default_value=1.5
     bpy.ops.mesh.primitive_plane_add(size=14);t=bpy.context.object;t.data.materials.append(ma);t.scale=(1,.25,1);t.scale=(1,1,1)
-    P=mat('papel',(.8,.75,.62),.85);nt=P.node_tree;im=nt.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load('/tmp/3d/times.png');mx=nt.nodes.new('ShaderNodeMix');mx.data_type='RGBA';mx.blend_type='MULTIPLY';mx.inputs[0].default_value=1;nt.links.new(im.outputs[0],mx.inputs[6]);mx.inputs[7].default_value=(.86,.77,.58,1);nt.links.new(mx.outputs[2],nt.nodes['Principled BSDF'].inputs['Base Color'])
-    for l,r,z in(((-.7,.7,0),.42,.012),((.5,-.1,0),-.16,.03)):
-        bpy.ops.mesh.primitive_grid_add(x_subdivisions=30,y_subdivisions=40,size=2,calc_uvs=True,location=(l[0],l[1],z),rotation=(0,0,r));g=bpy.context.object;g.scale=(1.35,1.91,1);g.data.materials.append(P)
+    P=mat('papel',(.8,.75,.62),.85);nt=P.node_tree;im=nt.nodes.new('ShaderNodeTexImage');im.image=bpy.data.images.load('/tmp/3d/times.png' if quien=='documentos' else '/tmp/3d/hoja_acta.png');mx=nt.nodes.new('ShaderNodeMix');mx.data_type='RGBA';mx.blend_type='MULTIPLY';mx.inputs[0].default_value=1;nt.links.new(im.outputs[0],mx.inputs[6]);mx.inputs[7].default_value=(.86,.77,.58,1);nt.links.new(mx.outputs[2],nt.nodes['Principled BSDF'].inputs['Base Color'])
+    for l,r,z in(((-.7,.7,0),.42,.012),((.5,-.1,0),-.16,.03)) if quien=='documentos' else (((.1,.15,0),.13,.03),):
+        bpy.ops.mesh.primitive_grid_add(x_subdivisions=30,y_subdivisions=40,size=2,calc_uvs=True,location=(l[0],l[1],z),rotation=(0,0,r));g=bpy.context.object;g.scale=(1.35,1.91,1) if quien=='documentos' else (2.05,1.45,1);g.data.materials.append(P)
         for v_ in g.data.vertices:v_.co.z=.035*math.sin(v_.co.x*2.1+1)*math.cos(v_.co.y*1.7)+.03
         for p in g.data.polygons:p.use_smooth=True
-    for l,r,m in(((-1.15,-1.0,.27),(.0,0,.5),ROJO),((-.45,-1.35,.27),(0,0,1.1),BLANCO)):
+    if quien=='acta':
+        LP=mat('lapiz',(.75,.3,.02),.35,coat=.6);MD=mat('mina',(.75,.5,.28),.7);A=Vector((.1,-.75,.13));B=Vector((1.55,.05,.3));u=(B-A).normalized()
+        tubo([A+u*.3,B],.085,LP,None);tubo([A,A+u*.3],.085,MD,None,[.12,1]);tubo([A-u*.01,A+u*.07],.03,NEGRO,None,[.3,1]);tubo([B,B+u*.12],.09,METAL if 'METAL' in globals() else BLANCO,None);tubo([B+u*.12,B+u*.26],.085,ROJO,None)
+    for l,r,m in(((-1.15,-1.0,.27),(.0,0,.5),ROJO),((-.45,-1.35,.27),(0,0,1.1),BLANCO)) if quien=='documentos' else (((-1.5,-.75,.27),(0,0,.4),ROJO),):
         bpy.ops.mesh.primitive_cube_add(size=.46,location=l,rotation=r);c=bpy.context.object;c.data.materials.append(m);b_=c.modifiers.new('b','BEVEL');b_.width=.05;b_.segments=5
         pt=NEGRO if m is BLANCO else BLANCO
         for fx,fy in((-.12,-.12),(.12,.12),(0,0)):
             for eje in(0,1):
                 bpy.ops.mesh.primitive_uv_sphere_add(radius=.04);d=bpy.context.object;d.data.materials.append(pt);d.parent=c;d.location=(fx,fy,.226) if eje==0 else (fx,-.226,fy);d.scale=(1,1,.3) if eje==0 else(1,.3,1)
-    balon((1.95,1.35,.6),(.2,.1,.7),.62)
+    if quien=='documentos': balon((1.95,1.35,.6),(.2,.1,.7),.62)
     luz((-3,3,4),(0,0,0),420,1,(1,.72,.42));luz((3,-3,5),(0,0,0),160,3,(.75,.85,1));cielo((.05,.03,.02),.6);camara((-.1,-4.1,3.0),(.05,.1,.1),42,(0,-.6,.1),3.5)
 if quien.startswith('j_'):
     E={'alfonso':((.3,.035,.015),(.12,.1,.09),1,'pinchos'),'cebo':((.3,.13,.04),(.03,.06,.12),1,'pinchos'),'chuster':((.13,.05,.35),(.45,.4,.65),0,'pluma'),'corte':((.07,.05,.09),(.3,.27,.2),0,'espina'),

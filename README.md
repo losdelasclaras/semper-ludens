@@ -7,6 +7,8 @@ App del club, empezando por la liga de Blood Bowl.
 - `android/` es la APK, que abre esa web. La versión firmada está en `web/semper-ludens.apk`.
 - `arte/` son las escenas 3D de la portada (Blender).
 
+El acta de partido (`web/js/acta.js`) se guarda en el dispositivo y se envía dentro del propio enlace; no hay servidor.
+
 Dos veces por hora se mira el Drive; si algo ha cambiado, se publica solo.
 Fotos de jugadores: en el Drive, `Fotos/<entrenador>/<nombre del jugador>.jpg` (por ejemplo `Fotos/Miguel/Parrondo.jpg`). Sin foto, sale el casco de su equipo.
 
