@@ -8,4 +8,4 @@ const NUBE = {
   appId: '1:385916149619:web:4a67fb90b2bce5f525af06',
 };
 /* Número de versión de la APK publicada: a quien tenga una anterior se le ofrece actualizar. */
-const APK_ULTIMA = 0;
+const APK_ULTIMA = 4;
