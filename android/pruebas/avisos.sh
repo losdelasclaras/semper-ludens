@@ -22,12 +22,12 @@ tail -15 salida/emulador.txt; [ "$listo" = 1 ] || { mal "el emulador no arranca"
 foto() { adb exec-out screencap -p > "salida/$1.png"; }
 avisos() { adb shell dumpsys notification --noredact | grep -o 'android.title=String ([^)]*)' | sort -u; }
 espera() { for i in $(seq 12); do avisos | grep -qF "$1" && return 0; sleep 3; done; return 1; }
-toca() { for i in $(seq 15); do adb shell uiautomator dump /sdcard/v.xml > /dev/null 2>&1; b=$(adb shell cat /sdcard/v.xml | grep -oP "(text|content-desc)=\"[^\"]*$1[^\"]*\"[^>]*?bounds=\"\K[^\"]+" | head -1); if [ -n "$b" ]; then read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"; adb shell input tap $(((x1+x2)/2)) $(((y1+y2)/2)); return 0; fi; sleep 3; done; mal "no encuentro «$1» en pantalla"; adb shell cat /sdcard/v.xml | head -c 3000; return 1; }
+toca() { for i in $(seq 15); do adb shell uiautomator dump /sdcard/v.xml > /dev/null 2>&1; b=$(adb shell cat /sdcard/v.xml | grep -oP "(text|content-desc)=\"${2-[^\"]*}$1${2-[^\"]*}\"[^>]*?bounds=\"\K[^\"]+" | head -1); if [ -n "$b" ]; then read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"; adb shell input tap $(((x1+x2)/2)) $(((y1+y2)/2)); return 0; fi; sleep 3; done; mal "no encuentro «$1» en pantalla"; adb shell cat /sdcard/v.xml | head -c 3000; return 1; }
 pon true "$A"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk && ok instalada || mal instalar
 adb shell am start -W -n org.semperludens.app/.Principal --es id $ID; sleep 12; foto 1-directo
 toca 'Avisarme aunque' && sleep 4; foto 2-permiso
-toca 'Allow'; sleep 8; foto 3-siguiendo
+toca 'Allow' ''; sleep 8; foto 3-siguiendo
 adb shell dumpsys activity services org.semperludens.app | grep -q 'isForeground=true' && ok "sigue el partido en segundo plano" || mal "el seguimiento no arranca"
 espera Parrondo && [ "$(adb shell dumpsys notification --noredact | grep -c 'Touchdown de Parrondo')" != 0 ] && mal "avisa de lo que ya había pasado" || ok "no repite lo anterior"
 adb shell input keyevent 26; sleep 3
