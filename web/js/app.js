@@ -3,6 +3,7 @@ const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'documentos'];
 const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
+const enWeb = location.hostname.endsWith('.github.io'), enApk = /; wv\)/.test(navigator.userAgent);
 let D = null, T = null, fallo = false, equipo = null, copa = 'spyke';
 const eq = id => D.equipos.find(e => e.id === id);
 const sig = n => (n > 0 ? '+' : '') + n;
@@ -45,7 +46,7 @@ ${boton('clasificacion', 'Clasificación', 'Divisiones, Spyke Cup y Kroncha Cup'
 ${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornada ${+j}, ${q === 1 ? 'falta 1' : `faltan ${q}`}`)}
 ${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
 ${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
-${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>`;
+${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : ''}`;
 }
 const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.tdV : m.tdV - m.tdL) > 0 ? ' class="gana"' : '';
   const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : ''}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
@@ -119,5 +120,5 @@ addEventListener('hashchange', pinta);
 document.addEventListener('visibilitychange', () => document.hidden || carga());
 setInterval(() => document.hidden || carga(), 10 * 60e3);
 pinta(); carga();
-if ('serviceWorker' in navigator && location.hostname.endsWith('.github.io')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && enWeb) navigator.serviceWorker.register('sw.js').catch(() => {});
 }
