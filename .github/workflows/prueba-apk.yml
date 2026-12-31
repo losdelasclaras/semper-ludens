@@ -7,7 +7,8 @@ permissions: {contents: write}
 jobs:
   prueba:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
+    env: {ANDROID_AVD_HOME: /home/runner/avd}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -21,6 +22,7 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SM="$ANDROID_HOME/cmdline-tools/latest/bin"
           (yes || true) | "$SM/sdkmanager" --install emulator platform-tools 'system-images;android-34;google_apis;x86_64' > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$SM/avdmanager" create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
       - name: Probar
         run: bash android/pruebas/avisos.sh
@@ -29,4 +31,5 @@ jobs:
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
           gh release delete prueba-apk --yes --cleanup-tag 2>/dev/null || true
+          find salida -empty -delete
           ls salida && gh release create prueba-apk salida/* --prerelease --title "Última prueba de la APK" --notes "Interna: capturas y registro del emulador."

@@ -16,7 +16,9 @@ pon() { # directo, jugadas
 T=$(date +%s)000; A=$(jug $T 0 t 0 Parrondo)
 "$ANDROID_HOME/emulator/emulator" -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > salida/emulador.txt 2>&1 &
 PATH="$ANDROID_HOME/platform-tools:$PATH"
-timeout 300 adb wait-for-device; for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 4; done; sleep 10
+adb() { timeout 25 "$ANDROID_HOME/platform-tools/adb" "$@"; }
+for i in $(seq 50); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && listo=1 && break; sleep 4; done
+tail -15 salida/emulador.txt; [ "$listo" = 1 ] || { mal "el emulador no arranca"; pkill -f qemu; pkill -f fs.jar; exit 1; }; sleep 10
 foto() { adb exec-out screencap -p > "salida/$1.png"; }
 avisos() { adb shell dumpsys notification --noredact | grep -o 'android.title=String ([^)]*)' | sort -u; }
 espera() { for i in $(seq 12); do avisos | grep -qF "$1" && return 0; sleep 3; done; return 1; }
@@ -40,4 +42,4 @@ adb shell am kill org.semperludens.app
 pon false "$C"; adb shell input keyevent 3; espera 'Final de la' && ok "avisa del final" || mal "no avisa del final"
 sleep 6; adb shell dumpsys activity services org.semperludens.app | grep -q 'isForeground=true' && mal "sigue encendido al acabar" || ok "se apaga solo al acabar"
 avisos; adb logcat -d | grep -E 'AndroidRuntime|Directo ' | tail -40 > salida/errores.txt; grep -q 'FATAL' salida/errores.txt && mal "se cerró con error" || ok "sin cierres"
-kill %1; adb emu kill; exit $fallo
+adb emu kill; pkill -f fs.jar; pkill -f 'http.server 8123'; exit $fallo
