@@ -163,6 +163,8 @@ def equipo(pdf):
         if not nombre:
             continue
         j = {'num': m['t'], 'nombre': re.sub(r'\s+([+-])(?=\s|$)', r'\1', texto(nombre)), 'posicion': texto([w for w in f if w not in nombre and w['x'] < atr['MO'] - 6 and w['x'] > ini_pos - 15])}
+        if not m['t'].isdigit() and len(marca) == 16:
+            j['dorsal'] = i + 1       # lesionado: la hoja tapa el número, pero cada fila es un dorsal
         for k, x in atr.items():
             j[k.lower()] = entero(texto([w for w in f if abs(w['x'] - x) < 5]))
         ini = [w for w in f if atr['AR'] + 5 < w['x'] < c_adq - 58]

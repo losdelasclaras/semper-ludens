@@ -471,6 +471,7 @@
      "num": "+",
      "nombre": "Elnano",
      "posicion": "Defensa Enano del Caos",
+     "dorsal": 1,
      "mo": 4,
      "fu": 3,
      "ag": 2,
@@ -819,6 +820,7 @@
      "num": "+",
      "nombre": "El Auténtico Boris",
      "posicion": "Vampiro Lanzador",
+     "dorsal": 6,
      "mo": 6,
      "fu": 4,
      "ag": 4,
@@ -1651,6 +1653,7 @@
      "num": "+",
      "nombre": "Matacallando",
      "posicion": "Zombi Nigromántico",
+     "dorsal": 12,
      "mo": 4,
      "fu": 3,
      "ag": 2,
@@ -2570,6 +2573,7 @@
      "num": "+",
      "nombre": "Syrax",
      "posicion": "Elfa Bruja",
+     "dorsal": 7,
      "mo": 7,
      "fu": 3,
      "ag": 5,
@@ -2629,6 +2633,7 @@
      "num": "+",
      "nombre": "Chusterion",
      "posicion": "Línea Elfo Oscuro",
+     "dorsal": 12,
      "mo": 5,
      "fu": 3,
      "ag": 4,
@@ -3356,6 +3361,7 @@
      "num": "+",
      "nombre": "Repetición al fallo",
      "posicion": "Khorngor",
+     "dorsal": 8,
      "mo": 6,
      "fu": 3,
      "ag": 3,
@@ -3529,6 +3535,7 @@
      "num": "+",
      "nombre": "Leucocito",
      "posicion": "Siervo",
+     "dorsal": 7,
      "mo": 6,
      "fu": 3,
      "ag": 3,
@@ -3588,6 +3595,7 @@
      "num": "+",
      "nombre": "Hematocrito",
      "posicion": "Siervo",
+     "dorsal": 10,
      "mo": 6,
      "fu": 3,
      "ag": 3,
@@ -5494,6 +5502,6 @@
    "id": "17Ot7No_2ZrpDKHCo-70uQeKKMGhXH1Eq"
   }
  ],
- "huella": "c6a02256ebae002c",
- "actualizado": "2026-12-31T19:32+00:00"
+ "huella": "20be6264672c8e60",
+ "actualizado": "2027-01-01T23:16+00:00"
 }

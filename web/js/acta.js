@@ -41,7 +41,7 @@ const Acta = (() => {
   function limpia(o) {
     if (!o || !C.eq(o.l) || !C.eq(o.v) || o.l === o.v) return null;
     const eq = s => { const r = { js: (Array.isArray(s?.js) ? s.js : []).slice(0, 40).map(p => ({ n: txt(p?.n, 4), nom: txt(p?.nom, 60), p: entre(p?.p, 0, 99) || 0, i: entre(p?.i, 0, 99) || 0, t: entre(p?.t, 0, 99) || 0, m: p?.m ? 1 : 0,
-      hc: lista(p?.hc), hr: lista(p?.hr), k: (Array.isArray(p?.k) ? p.k : []).slice(0, 40).map(x => entre(x, 1, 9)).filter(Boolean), sec: txt(p?.sec, 80), sub: txt(p?.sub, 120), r: (Array.isArray(p?.r) ? p.r : []).slice(0, 6).map(x => entre(x, 0, 66) || 0), x: entre(p?.x === true ? 1 : p?.x, 0, 4) || 0, pos: txt(p?.pos, 40), cos: entre(p?.cos, 0, 999) || 0 })) };
+      hc: lista(p?.hc), hr: lista(p?.hr), k: (Array.isArray(p?.k) ? p.k : []).slice(0, 40).map(x => entre(x, 1, 9)).filter(Boolean), sec: txt(p?.sec, 80), sub: txt(p?.sub, 120), r: (Array.isArray(p?.r) ? p.r : []).slice(0, 6).map(x => entre(x, 0, 66) || 0), x: entre(p?.x === true ? 1 : p?.x, 0, 4) || 0, pos: txt(p?.pos, 40), hab: txt(p?.hab, 60), cos: entre(p?.cos, 0, 999) || 0 })) };
       for (const [k] of NUMS) r[k] = entre(s?.[k], k === 'fama' ? -9 : 0, 99999);
       for (const [k] of TXT) r[k] = txt(s?.[k], 600);
       for (const [k, a, b] of DADOS) r[k] = entre(s?.[k], a, b);
@@ -188,6 +188,21 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
   const opciones = (a, b, v, t = n => n) => `<option value="">Elige</option>` + Array.from({ length: b - a + 1 }, (_, i) => `<option value="${a + i}"${v === a + i ? ' selected' : ''}>${t(a + i)}</option>`).join('');
   const climaDado = () => `<div class="tira"><button class="pri" data-a="dadoC">Tirar 2D6</button><label>O apunta vuestra tirada<select data-t="cli">${opciones(2, 12, A.e[0].cli, n => `${n}: ${CLIMAS[cual2(n)][0]}`)}</select></label></div>`;
   const TITULO = { f: 'Fichar un jugador', m: 'Contratar un mercenario', e: 'Contratar una estrella', t: 'Equipo técnico', v: 'Incentivos' };
+  const PROPIO = { Berserker: 'Berseker Nórdico', Orco: 'Línea Orco' };   // así los llama la hoja de equipo
+  const cabe = (i, pos) => { const r = raza(A, i).pos.find(x => x[0] === pos), hay = gente(i).filter(x => x.hoja ? [pos, PROPIO[pos]].includes(x.hoja.posicion) : x.p.pos === pos).length; return [hay, r?.[2] || FICHAS[pos]?.[5] || 16]; };
+  // Dorsales sin dueño: también cuentan los lesionados, que lo conservan.
+  const libres = i => { const de = new Set([...C.eq(i ? A.v : A.l).jugadores.map(j => String(/^\d+$/.test(j.num) ? +j.num : j.dorsal)), ...A.e[i].js.map(p => p.n)]); return [...Array(16)].map((_, n) => String(n + 1)).filter(n => !de.has(n)); };
+  // Atributos y habilidades del puesto (o de la estrella) de alguien que no está en la hoja de equipo.
+  function suFicha(nom, x, hab) {
+    const f = FICHAS[nom]; if (!f) return '';
+    const solo = x === 3 && !/Solitario/.test(f[4]) ? 'Solitario (4+)' : '';
+    return `<dl class="atr">${['MO', 'FU', 'AG', 'AR'].map((k, n) => `<div><dt>${k}</dt><dd class="num">${f[n]}</dd></div>`).join('')}</dl><p class="habs">${C.esc([solo, f[4]].filter(Boolean).join(', ')) || (hab ? '' : 'Sin habilidades de inicio')}${hab ? `${solo || f[4] ? ', ' : ''}<b>${C.esc(hab)}</b>` : ''}</p>`;
+  }
+  function pintaPuesto() {
+    const { i, q } = tienda, pos = raza(A, i)[q === 'e' ? 'est' : 'pos'][+$('#coPos')?.value]?.[0], d = $('#coFicha'); if (!d || !pos) return;
+    const [hay, max] = q === 'e' ? [0, 1] : cabe(i, pos);
+    d.innerHTML = `${suFicha(pos, { f: 2, m: 3, e: 4 }[q])}${q === 'e' ? '' : `<p class="${hay >= max ? 'sale' : 'nota'}">${hay >= max ? `Ya tiene ${hay} en este puesto y el máximo es ${max}.` : `Tiene ${hay} de ${max} en este puesto.`}</p>`}`;
+  }
   let tienda = null;   // { i: equipo, q: apartado }
   function resumenCompras(i) {
     const { esc, eq } = C, c = cuentas(A)[i], s = A.e[i], ex = s.js.filter(p => p.x > 1), l = [...TECNICO, ...INCENTIVOS].filter(([k]) => s[k]);
@@ -196,15 +211,14 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
   }
   function compra() {
     const { esc, eq } = C, { i, q } = tienda, d = $('#ventana'), R = raza(A, i), s = A.e[i], op = (l, mas = 0) => l.map(([t, c], n) => `<option value="${n}">${esc(t)}: ${mil(c + mas)}</option>`).join('');
-    const libre = [...Array(16)].map((_, n) => String(n + 1)).find(n => !gente(i).some(x => x.p.n === n)) || '';
     const filas = l => l.map(([k, t, max, , nota]) => `<div class="paso"><span>${t}<small>${mil(precio(A, i, k))}${nota ? `. ${nota}` : ''}</small></span><button data-a="cuanto" data-k="${k}" data-d="-1" aria-label="Quitar ${t}">−</button><b class="num">${s[k] || 0}</b><button data-a="cuanto" data-k="${k}" data-d="1" aria-label="Añadir ${t}">+</button></div>`).join('');
     const c = cuentas(A)[i], ya = s.js.filter(p => p.x > 1);
     d.innerHTML = `<div class="tit"><h3>${q ? TITULO[q] : esc(eq(i ? A.v : A.l).nombre)}</h3><button class="sec" data-a="${q ? 'compra' : 'cierra'}" data-e="${i}">${q ? 'Atrás' : 'Listo'}</button></div>${!q ? Object.entries(TITULO).map(([k, t]) => `<button class="sec grande" data-a="tienda" data-q="${k}">${t}</button>`).join('')
-      : q === 'e' ? `<label>Jugador<select id="coPos">${op(R.est)}</select></label><button class="pri" data-a="ficha">Añadir</button><p class="nota">Hasta dos por partido.</p>`
+      : q === 'e' ? `<label>Jugador<select id="coPos">${op(R.est)}</select></label><div id="coFicha"></div><button class="pri" data-a="ficha">Añadir</button><p class="nota">Hasta dos por partido.</p>`
         : q === 't' ? filas(TECNICO.filter(x => x[0] !== 'cme' || !R.sinMedico)) : q === 'v' ? `${filas(INCENTIVOS.filter(x => x[0] !== 'vmo' || R.mor))}<label>Cartas especiales: cuánto cuestan en total (miles)<input type="number" inputmode="numeric" data-cartas value="${s.vcc || ''}"></label>`
-          : `<label>Puesto<select id="coPos">${op(R.pos, q === 'm' ? 30 : 0)}</select></label><label>Nombre<input id="coNom" maxlength="60"></label><label>Número<input id="coNum" inputmode="numeric" maxlength="3" value="${libre}"></label>${q === 'm' ? '<label class="marca"><input type="checkbox" id="coExtra">Con una habilidad más (+50.000)</label>' : ''}<button class="pri" data-a="ficha">Añadir</button>`}
+          : `<label>Puesto<select id="coPos">${op(R.pos, q === 'm' ? 30 : 0)}</select></label><div id="coFicha"></div><label>Nombre<input id="coNom" maxlength="60"></label><label>Número<select id="coNum">${libres(i).map(n => `<option>${n}</option>`).join('') || '<option value="*">No queda ninguno libre</option>'}</select></label>${q === 'm' ? '<label class="marca"><input type="checkbox" id="coExtra">Con una habilidad más (+50.000)</label><label id="coHabL" hidden>Qué habilidad<input id="coHab" maxlength="60"></label>' : ''}<button class="pri" data-a="ficha">Añadir</button><p class="nota">Juega este partido y queda en el acta. La plantilla del equipo solo cambia cuando se actualiza su hoja en el Drive.</p>`}
 <p class="aviso" id="coDi" role="status"></p>${q && 'fme'.includes(q) && ya.length ? `<p class="nota">Ya añadidos: ${esc(ya.map(p => `${p.nom}${p.x === 4 ? '' : ` (${p.pos})`}`).join(', '))}.</p>` : ''}<p class="nota">En total: fichajes ${mil(c.fijo)}, incentivos ${mil(c.inc)}${c.ayuda ? `, de los que ${mil(Math.min(c.ayuda, c.inc))} salen gratis por la diferencia de valoración` : ''}.${c.pasa ? ' Se pasa de lo que hay en el tesoro.' : ''}</p>`;
-    vista = 'compra'; if (!d.open) d.showModal();
+    pintaPuesto(); vista = 'compra'; if (!d.open) d.showModal();
   }
   // Antes de iniciar: clima y público. Nada se guarda ni se ve hasta pulsar «Iniciar el partido».
   function previa(aviso) {
@@ -321,7 +335,7 @@ ${[['Adquisiciones', 1], ['Incentivos', 0]].map(([t, f]) => [t, compras(a, i, f)
     const paso = (k, t) => { const ya = Math.min(era[k], p[k]), mas = p[k] - ya; return `<div class="paso"><span>${t}${ya ? `<small>Ya lleva ${ya} <button class="pel" data-a="menosYa" data-k="${k}" aria-label="Quitar uno ya apuntado: ${t}">Quitar uno</button></small>` : ''}</span><button data-a="menos" data-k="${k}" aria-label="Quitar ${t}"${mas ? '' : ' disabled'}>−</button><b class="num${mas ? ' suma' : ''}">${mas ? `+${mas}` : 0}</b><button data-a="mas1" data-k="${k}" aria-label="Sumar ${t}">+</button></div>`; };
     const her = (k, t) => `<label>${t}<select data-h="${k}"><option value="">Añadir (resultado del 1D16)</option>${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">${i + 1}: ${GRAV(i + 1)}</option>`).join('')}</select></label>${p[k].length ? `<p class="marcas">${p[k].map((h, i) => `<button data-a="quita" data-k="${k}" data-i="${i}" aria-label="Quitar ${GRAV(h)}, ${h}">${h}: ${GRAV(h)} ✕</button>`).join('')}</p>` : ''}`;
     vista = 'jugador'; const pt = puntos({ hoja: C.eq(lado ? A.v : A.l).jugadores.find(j => j.num === p.n && j.nombre === p.nom), p }, lado);
-    d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3>${marcaPE(pt)}<button class="pri" data-a="cierra">Listo</button></div>${pt?.n > 0 && !p.sub ? '<p><b class="sube">Subida pendiente</b> Se tira al finalizar el partido.</p>' : ''}${fase(A) === 1 ? `<div>${turno()}</div>` : ''}${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
+    d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3>${marcaPE(pt)}<button class="pri" data-a="cierra">Listo</button></div>${p.x > 1 ? suFicha(p.x === 4 ? p.nom : p.pos, p.x, p.hab) : ''}${pt?.n > 0 && !p.sub ? '<p><b class="sube">Subida pendiente</b> Se tira al finalizar el partido.</p>' : ''}${fase(A) === 1 ? `<div>${turno()}</div>` : ''}${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
 ${her('hc', 'Heridas causadas (H+)')}${her('hr', 'Heridas recibidas (H−)')}
 ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" maxlength="80" value="${esc(p.sec)}" placeholder="Por ejemplo, −1 MO"></label>` : ''}
 <label>Calaveras (Trofeo Ayusín-Lombardi)<select data-h="k"><option value="">Añadir bloqueo fallado</option>${CAL.map(([t, n]) => `<option value="${n}">${t}: ${n} ${n === 1 ? 'punto' : 'puntos'}</option>`).join('')}</select></label>${p.k.length ? `<p class="marcas">${p.k.map((n, i) => `<button data-a="quita" data-k="k" data-i="${i}" aria-label="Quitar ${n} puntos">${n} ${n === 1 ? 'punto' : 'puntos'} ✕</button>`).join('')}</p>` : ''}
@@ -531,7 +545,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
       if (!nom) { mal('Falta el nombre.'); return $('#coNom').focus(); }
       if (gente(i).some(x => x.p.nom === nom)) return mal(`${nom} ya está en la plantilla.`);
       if (q === 'e' && js.filter(p => p.x === 4).length > 1) return mal('El máximo son dos estrellas por partido.');
-      const p = ficha(q === 'e' ? '★' : $('#coNum').value.trim() || '*', nom, 1, i); Object.assign(p, { x: { f: 2, m: 3, e: 4 }[q], pos: q === 'e' ? '' : pos, cos: c + (q === 'm' ? 30 + ($('#coExtra').checked ? 50 : 0) : 0) });
+      const p = ficha(q === 'e' ? '★' : $('#coNum').value, nom, 1, i); Object.assign(p, { x: { f: 2, m: 3, e: 4 }[q], pos: q === 'e' ? '' : pos, hab: q === 'm' && $('#coExtra').checked ? $('#coHab').value.trim() : '', cos: c + (q === 'm' ? 30 + ($('#coExtra').checked ? 50 : 0) : 0) });
       if (fase(A)) guarda(); compra(); $('#coDi').textContent = `${nom} añadido.`;
     }
     else if (a === 'fuera2') { const s = A.e[+b.dataset.e]; s.js = s.js.filter(q => q.n !== b.dataset.n || q.nom !== b.dataset.nom); if (fase(A)) guarda(); C.repinta(); }
@@ -583,6 +597,8 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
   }
   document.addEventListener('change', e => {
     const { t, e: i } = e.target.dataset || {}; if (!A) return;
+    if (e.target.id === 'coPos') return pintaPuesto();
+    if (e.target.id === 'coExtra') { $('#coHabL').hidden = !e.target.checked; return; }
     if (t === 'directo') quiere = e.target.checked; else if (t) ponDado(t, +i || 0, e.target.value);
     else if (e.target.matches('[data-cartas]')) { A.e[tienda.i].vcc = entre(e.target.value, 0, 999); if (fase(A)) guarda(); compra(); }
     else if (e.target.matches('[data-sube]')) { ficha(e.target.dataset.n, e.target.dataset.nom, 0, +i).sub = e.target.value.trim(); guarda(); $('#repaso').innerHTML = repaso(); }
