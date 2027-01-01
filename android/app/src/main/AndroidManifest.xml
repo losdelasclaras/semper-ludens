@@ -12,6 +12,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <provider android:name=".Archivos" android:authorities="org.semperludens.app.archivos" android:exported="false" android:grantUriPermissions="true" />
         <service android:name=".Directo" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>
 </manifest>
