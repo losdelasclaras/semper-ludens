@@ -22,10 +22,21 @@ tail -15 salida/emulador.txt; [ "$listo" = 1 ] || { mal "el emulador no arranca"
 foto() { adb exec-out screencap -p > "salida/$1.png"; }
 avisos() { adb shell dumpsys notification --noredact | grep -o 'android.title=String ([^)]*)' | sort -u; }
 espera() { for i in $(seq 12); do avisos | grep -qF "$1" && return 0; sleep 3; done; return 1; }
-toca() { for i in $(seq 15); do adb shell uiautomator dump /sdcard/v.xml > /dev/null 2>&1; b=$(adb shell cat /sdcard/v.xml | grep -oP "(text|content-desc)=\"${2-[^\"]*}$1${2-[^\"]*}\"[^>]*?bounds=\"\K[^\"]+" | head -1); if [ -n "$b" ]; then read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"; adb shell input tap $(((x1+x2)/2)) $(((y1+y2)/2)); return 0; fi; sleep 3; done; mal "no encuentro «$1» en pantalla"; adb shell cat /sdcard/v.xml | head -c 3000; return 1; }
+toca() { for i in $(seq 7); do adb shell uiautomator dump /sdcard/v.xml > /dev/null 2>&1; b=$(adb shell cat /sdcard/v.xml | grep -oP "(text|content-desc)=\"${2-[^\"]*}$1${2-[^\"]*}\"[^>]*?bounds=\"\K[^\"]+" | head -1); if [ -n "$b" ]; then read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"; adb shell input tap $(((x1+x2)/2)) $(((y1+y2)/2)); return 0; fi; sleep 3; done; mal "no encuentro «$1» en pantalla"; adb shell cat /sdcard/v.xml | head -c 3000; return 1; }
 pon true "$A"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk && ok instalada || mal instalar
 adb shell am start -W -n org.semperludens.app/.Principal --es id $ID; sleep 12; foto 1-directo
+if [ "$1" = archivos ]; then
+# El PDF sale a compartir y el botón de una foto abre la galería.
+for i in 1 2 3 4; do adb shell input swipe 500 1900 500 300 150; done; sleep 2; foto 7-abajo
+toca 'Enviar por WhatsApp en PDF'; sleep 9; foto 8-comparte
+adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qiE 'chooser|resolver' && ok "el PDF se puede enviar" || mal "no sale el menú de compartir"
+adb shell input keyevent 4; sleep 2; toca 'Guardar en PDF'; sleep 7; foto 9-guarda
+adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qi 'documentsui' && ok "el PDF se puede guardar" || mal "no deja guardar el PDF"
+toca 'SAVE'; sleep 4; adb shell ls -l /sdcard/Download /sdcard/Documents | grep -i 'acta' && ok "PDF guardado" || mal "el PDF no está"
+adb logcat -d | grep -E 'AndroidRuntime' | tail -40 > salida/errores.txt; grep -q 'FATAL' salida/errores.txt && mal "se cerró con error" || ok "sin cierres"
+adb emu kill; pkill -f fs.jar; pkill -f 'http.server 8123'; exit $fallo
+fi
 toca 'Avisarme aunque' && sleep 4; foto 2-permiso
 toca 'Allow' ''; sleep 8; foto 3-siguiendo
 adb shell dumpsys activity services org.semperludens.app | grep -q 'isForeground=true' && ok "sigue el partido en segundo plano" || mal "el seguimiento no arranca"
@@ -38,15 +49,7 @@ C="$B,$(jug $((T+2000)) 0 hc 16 Brontoxu)"; pon true "$C"; espera Brontoxu && ok
 adb shell input keyevent 224; sleep 3; foto 4-bloqueado
 adb shell dumpsys deviceidle unforce; adb shell wm dismiss-keyguard; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; foto 5-avisos
 toca 'Klaus Barbie'; sleep 6; foto 6-abre
-# El PDF sale a compartir y el botón de una foto abre la galería.
-adb shell input keyevent 3; adb shell am force-stop org.semperludens.app; sleep 1; adb shell am start -W -n org.semperludens.app/.Principal --es id $ID; sleep 8
-for i in 1 2 3 4; do adb shell input swipe 500 1900 500 300 150; done; sleep 2; foto 7-abajo
-toca 'Enviar por WhatsApp en PDF'; sleep 9; foto 8-comparte
-adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qiE 'chooser|resolver' && ok "el PDF se puede enviar" || mal "no sale el menú de compartir"
-adb shell input keyevent 4; sleep 2; toca 'Guardar en PDF'; sleep 7; foto 9-guarda
-adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qi 'documentsui' && ok "el PDF se puede guardar" || mal "no deja guardar el PDF"
-toca 'SAVE'; sleep 4; adb shell ls -l /sdcard/Download /sdcard/Documents | grep -i 'acta' && ok "PDF guardado" || mal "el PDF no está"
-adb shell input keyevent 3; adb shell am kill org.semperludens.app
+adb shell am kill org.semperludens.app
 pon false "$C"; adb shell input keyevent 3; espera 'Final de la' && ok "avisa del final" || mal "no avisa del final"
 sleep 6; adb shell dumpsys activity services org.semperludens.app | grep -q 'isForeground=true' && mal "sigue encendido al acabar" || ok "se apaga solo al acabar"
 avisos; adb logcat -d | grep -E 'AndroidRuntime|Directo ' | tail -40 > salida/errores.txt; grep -q 'FATAL' salida/errores.txt && mal "se cerró con error" || ok "sin cierres"

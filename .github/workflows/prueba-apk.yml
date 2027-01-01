@@ -7,7 +7,8 @@ permissions: {contents: write}
 jobs:
   prueba:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    strategy: {fail-fast: false, matrix: {parte: [avisos, archivos]}}
+    timeout-minutes: 12
     env: {ANDROID_AVD_HOME: /home/runner/avd}
     steps:
       - uses: actions/checkout@v4
@@ -25,11 +26,11 @@ jobs:
           mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$SM/avdmanager" create avd -n p -k 'system-images;android-34;google_apis;x86_64' -d pixel_6
       - name: Probar
-        run: bash android/pruebas/avisos.sh
+        run: bash android/pruebas/avisos.sh ${{ matrix.parte }}
       - name: Guardar las capturas
         if: always()
         env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          gh release delete prueba-apk --yes --cleanup-tag 2>/dev/null || true
+          gh release delete prueba-apk-${{ matrix.parte }} --yes --cleanup-tag 2>/dev/null || true
           find salida -empty -delete
-          ls salida && gh release create prueba-apk salida/* --prerelease --title "Última prueba de la APK" --notes "Interna: capturas y registro del emulador."
+          ls salida && gh release create prueba-apk-${{ matrix.parte }} salida/* --prerelease --title "Última prueba de la APK" --notes "Interna: capturas y registro del emulador."
