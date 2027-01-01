@@ -1,7 +1,7 @@
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'cementerio', 'documentos', 'acta', 'directo', 'unir'];
+const VISTAS = ['clasificacion', 'partidos', 'equipos', 'jugadores', 'cementerio', 'fama', 'documentos', 'acta', 'directo', 'unir'];
 const COLORES = ['#c2242f', '#1c4fa8', '#e5a50a', '#6a2c91', '#0c7c7c', '#e2611c', '#30343a', '#7a4a21', '#8fa3ad', '#d14a8b', '#5b7f1e', '#3aa0d8', '#8c1d3f', '#c9b458', '#4b3fa0', '#d8dcd6'];
 const enWeb = location.hostname.endsWith('.github.io'), enApk = /; wv\)/.test(navigator.userAgent);
 // La app con avisos (la que tiene «Movil») también sabe imprimir. Si se publica otra APK, se sube APK_ULTIMA en config.js.
@@ -68,6 +68,7 @@ ${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornad
 ${boton('acta', 'Crear acta', 'Apunta tu partido mientras juegas')}
 ${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
 ${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
+${boton('fama', 'Salón de la Fama', 'Campeones de siempre y récords')}
 ${boton('cementerio', 'Cementerio', D.cementerio?.length ? `${D.cementerio.length} caídos en el campo` : 'Los caídos de la liga')}
 ${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : apkVieja ? '<p class="baja-apk"><a href="https://github.com/losdelasclaras/semper-ludens/raw/main/web/semper-ludens.apk">Actualizar la app: fotos de jugadores y actas en PDF</a></p>' : ''}`;
 }
@@ -121,6 +122,7 @@ ${hoy.length ? `<h3>Caídos esta temporada</h3><div class="tumbas">${hoy.map(tum
 ${grupos.length ? `<h3 class="mas">De temporadas anteriores</h3>${grupos.map(g => `<details><summary>${esc(g[0].nombreEquipo)}<small>${g.length === 1 ? '1 caído' : `${g.length} caídos`}</small></summary><div class="tumbas">${g.map(tumba).join('')}</div></details>`).join('')}` : ''}
 <p class="nota">Salen de las notas de cada hoja de equipo. De quien muera a partir de ahora se guardarán también su puesto y sus números. De los anteriores, la hoja solo conserva el nombre y el partido.</p>`;
   },
+  fama: () => Fama.pinta({ D, esc, drive }),
   documentos() {
     const g = {}; for (const a of D.documentos) { const r = a.ruta.split('/').filter(Boolean); (g[r[0] || 'La liga'] ||= {})[r.slice(1).join(' / ')] ||= []; g[r[0] || 'La liga'][r.slice(1).join(' / ')].push(a); }
     const li = l => `<ul class="docs">${l.map(a => `<li><a href="${drive(a.id)}" target="_blank" rel="noopener">${esc(a.nombre.replace(/\.(pdf|xlsm|xlsx|jpe?g)$/i, ''))}</a></li>`).join('')}</ul>`;

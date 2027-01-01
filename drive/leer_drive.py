@@ -137,6 +137,33 @@ def clasificacion(pdf):
     return [d for _, d in sorted(divs, key=lambda d: d[0])], copas
 
 
+def palmares(pdf):
+    """Ganadores de cada liga: una fila por edición y una columna por título, con «Equipo (Entrenador)»."""
+    ws = paginas(pdf)[0]
+    y0 = next(w['y'] for w in ws if w['t'] == 'ED.')
+    cab = [w for w in ws if abs(w['y'] - y0) < 4]
+    semper = sorted(w['x'] for w in cab if w['t'] == 'SEMPERBOWL')
+    cols = {'campeon': semper[0], 'finalista': semper[1],
+            **{k: next(w['x'] for w in cab if w['t'] == t) for k, t in (('garrapato', 'GARRAPATO'), ('spyke', 'SPYKE'), ('kroncha', 'KRONCHA'))}}
+    out = []
+    for n in sorted([w for w in ws if re.fullmatch(r'\d+ª', w['t']) and w['y'] > y0], key=lambda w: w['y']):
+        fila, celda = {'ed': int(n['t'][:-1])}, []
+        for w in sorted([w for w in ws if abs(w['y'] - n['y']) < 5 and w['x0'] > n['x1']], key=lambda w: w['x']):
+            if re.fullmatch('-+', w['t']):
+                continue
+            celda.append(w)
+            if w['t'].endswith(')'):      # el entrenador, entre paréntesis, cierra cada casilla
+                m = re.match(r'(.+?)\s*\(([^()]+)\)$', texto_linea(celda))
+                x = (celda[0]['x0'] + w['x1']) / 2
+                fila[min(cols, key=lambda k: abs(cols[k] - x))] = {'equipo': m[1].replace('´', "'"), 'entrenador': m[2]}
+                celda = []
+        if len(fila) > 1:
+            out.append(fila)
+    if not out or any('campeon' not in f for f in out[:-1]):
+        raise RuntimeError('el palmarés no se entiende')
+    return out
+
+
 def texto_linea(ws):
     return ' '.join(w['t'] for w in sorted(ws, key=lambda w: w['x']))
 
@@ -407,6 +434,11 @@ def principal(salida, cache=None):
             if v:
                 hojas[k]['logo'] = f'img/equipos/{k}.jpg?v={v}'
         pie = ' '.join(w['t'] for w in paginas(fs[0])[0])
+        try:
+            titulos = palmares(baja(uno('', 'Palmarés')))
+        except Exception as err:          # el palmarés es un extra: nunca para la lectura
+            print('El palmarés se queda como estaba:', err)
+            titulos = antes.get('palmares')
 
     equipos = []
     for d in divs:
@@ -465,6 +497,7 @@ def principal(salida, cache=None):
              'oficial': {'jornada': jor(fcla['nombre']), 'puntos': {clave(f['entrenador']): f['puntos'] for d in divs for f in d['filas']},
                          'spyke': {clave(f['entrenador']): f['puntos'] for f in copas['spyke']}},
              **({} if caidos is None else {'cementerio': caidos}),
+             **({'palmares': titulos} if titulos else {}),
              'documentos': [a for a in arch if not a['ruta'].startswith(('Actas', 'Equipos', 'Fotos'))]}
     huella = hashlib.sha256(json.dumps(datos, sort_keys=True).encode()).hexdigest()[:16]
     if antes.get('huella') == huella:
