@@ -39,7 +39,7 @@ adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | 
 toca 'SAVE'; sleep 4; adb shell ls -l /sdcard/Download /sdcard/Documents | grep -i 'acta' && ok "PDF guardado" || mal "el PDF no está"
 resumida() { adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qiE "$1"; }
 adb shell am force-stop org.semperludens.app; adb shell am start -W -n org.semperludens.app/.Principal; sleep 8
-for i in 1 2; do adb shell input swipe 500 1700 500 900 300; done; sleep 2; toca 'plantillas'; sleep 3; toca 'Polesus Tails'; sleep 3; adb shell input swipe 500 1700 500 900 300; sleep 2
+for i in 1 2; do adb shell input swipe 500 1700 500 900 300; done; sleep 2; toca 'plantillas'; sleep 3; toca 'Loz Chicoz del Zur'; sleep 3; adb shell input swipe 500 1700 500 900 300; sleep 2
 toca 'Cambiar la foto de'; sleep 3; foto 10-ventana; toca 'Elegir una foto'; sleep 6; foto 11-galeria
 resumida 'documentsui|picker|photos' && ok "se puede elegir una foto" || mal "no abre la galería"
 adb logcat -d | grep -E 'AndroidRuntime' | tail -40 > salida/errores.txt; grep -q 'FATAL' salida/errores.txt && mal "se cerró con error" || ok "sin cierres"
