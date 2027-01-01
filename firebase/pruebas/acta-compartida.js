@@ -10,7 +10,7 @@ const tocar=async(p,n,f)=>{await p.click(`.gente li:nth-child(${n}) button`);awa
 await tocar(a,1,td);await a.click('[data-a=directo]');await a.waitForSelector('.vivo');await a.click('[data-a=siguenos]');await W(200);const dir=(await sh(a)).split('\n').pop();
 await a.click('[data-a=invita]');await a.waitForFunction(()=>window.__sh.length>1);const inv=(await sh(a)).split('\n').pop();console.log(dir,'\n',inv);
 await v.goto(dir);await v.waitForSelector('.jugadas');console.log('espectador:',await num(v),await v.textContent('.jugadas ol'));
-await v.click('[data-a=avisos]');
+await v.click('[data-a=salta]');await v.click('[data-a=avisos]');
 await r.goto(inv);await r.waitForSelector('.gente');console.log('rival entra:',await num(r),await r.evaluate(()=>location.hash));
 await r.click('[role=tab]:nth-child(2)');await tocar(r,1,td);await W(900);console.log('tras TD rival -> ana',await num(a),'espectador',await num(v),'| cartel:',await v.textContent('#canto'));await v.screenshot({path:'/tmp/t/n_v.png'});
 // a la vez

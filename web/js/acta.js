@@ -417,11 +417,34 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     c.hidden = false; clearTimeout(c.t);
   }
   // Las jugadas que llegan juntas salen de una en una; se cierran solas o al tocarlas.
-  let cola = [];
-  function sigue() { const c = $('#canto'); clearTimeout(c.t); const x = V && cola.shift(); if (x) x.resumen ? resume(x.resumen) : anuncia(x); else { cola = []; c.hidden = true; } }
+  let cola = [], pres = null;
+  function sigue() { const c = $('#canto'); clearTimeout(c.t); if (pres && V) return pasa(); pres = null; const x = V && cola.shift(); if (x) x.pres ? presenta(x.pres) : x.resumen ? resume(x.resumen) : anuncia(x); else { cola = []; c.hidden = true; } }
   const encola = l => { cola.push(...l); if ($('#canto').hidden) sigue(); };
-  $('#canto').addEventListener('click', sigue);
+  $('#canto').addEventListener('click', e => { if (e.target.closest('[data-a=salta]')) { pres = null; cola = cola.filter(x => !x.pres); } sigue(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#canto').hidden) sigue(); });
+  // Presentación del partido: estadio, público, clima y los jugadores uno a uno. Sale sola la primera vez; un toque pasa a lo siguiente.
+  function presenta(a) {
+    const es = [C.eq(a.l), C.eq(a.v)], t = a.e[0].cli, esc = C.esc;
+    const plantel = i => { const e = es[i], hoja = e.jugadores.filter(j => /^\d+$/.test(j.num) && !(j.baja && a.j === e.hojaJornada + 1)), ya = new Set(hoja.map(j => `${j.num}|${j.nombre}`));
+      return [...hoja, ...a.e[i].js.filter(p => p.x && !ya.has(`${p.n}|${p.nom}`)).map(p => ({ num: p.n, nombre: p.nom, posicion: p.pos, otro: TIPOS[p.x] }))]; };
+    const fichas = i => { const l = plantel(i); return [{ ms: 2600, c: 'p-eq', h: `<div class="ev-img" style="background-image:url(img/portada/portada.jpg)"></div><div class="p-c">${C.logo(es[i])}<b>${esc(es[i].nombre)}</b><small>${esc(`${es[i].raza}. Entrena ${es[i].entrenador}`)}</small></div>` },
+      ...l.map((j, n) => ({ ms: n === l.length - 1 ? 1900 : 1250, c: `p-jug${n % 2 ? ' dos' : ''}`, h: `<div class="p-luz"></div>${C.foto(j, es[i])}<div class="p-n"><span class="num">${/^\d+$/.test(j.num) ? j.num : '★'}</span><div><b>${esc(j.nombre)}</b><small>${esc([j.otro, j.posicion].filter(Boolean).join('. '))}</small></div></div><span class="p-de">${C.logo(es[i])}${n + 1} de ${l.length}</span>` }))]; };
+    pres = { n: -1, l: [
+      { ms: 4200, c: 'p-vs', h: `<div class="ev-img" style="background-image:url(img/portada/portada.jpg)"></div><div class="p-c"><small>${esc(`${C.D.edicion} Liga de Blood Bowl`.trim())}. ${jornada(a)}</small><div class="p-dos"><div>${C.logo(es[0])}<b>${esc(es[0].nombre)}</b></div><i>VS</i><div>${C.logo(es[1], 1)}<b>${esc(es[1].nombre)}</b></div></div></div>` },
+      { ms: 4200, c: 'p-pub', h: `<div class="ev-img" style="background-image:url(img/directo/grada.jpg)"></div><div class="p-c abajo">${a.ent ? `<b class="p-cifra" data-hasta="${a.ent * 1000}">0</b><small>aficionados en las gradas, y pocos vienen a ver deporte</small>` : '<b>La grada ruge</b><small>Pocos vienen a ver deporte</small>'}</div>` },
+      ...(t ? [{ ms: 3200, c: `p-cli clima c${cual2(t)}`, h: `<div class="p-c"><svg viewBox="0 0 48 48" aria-hidden="true">${ICONO[cual2(t)]}</svg><b>${CLIMAS[cual2(t)][0]}</b><small>${CLIMAS[cual2(t)][1]}</small></div>` }] : []),
+      ...fichas(0), ...fichas(1),
+      { ms: 2600, c: 'p-fin', h: '<div class="ev-img" style="background-image:url(img/directo/pat.jpg)"></div><div class="p-c abajo"><b>¡A jugar!</b></div>' }] };
+    pasa();
+  }
+  function pasa() {
+    const c = $('#canto'), x = pres.l[++pres.n]; clearTimeout(c.t);
+    if (!x) { pres = null; return sigue(); }
+    c.className = 'pres ' + x.c; c.innerHTML = `${x.h}<button class="p-salta" data-a="salta">Saltar</button>`; c.hidden = false; c.t = setTimeout(pasa, x.ms);
+    const k = c.querySelector('[data-hasta]');
+    if (k) { const fin = +k.dataset.hasta, t0 = performance.now(), va = () => { const q = Math.min(1, (performance.now() - t0) / 1900); k.textContent = Math.round(fin * (1 - (1 - q) ** 3)).toLocaleString('es-ES'); if (q < 1 && k.isConnected) requestAnimationFrame(va); }; va(); }
+  }
+  const PRES = 'presentados', yaPres = i => { try { const l = JSON.parse(localStorage.getItem(PRES)) || [], es = l.includes(i); if (!es) localStorage.setItem(PRES, JSON.stringify([...l.slice(-30), i])); return es; } catch { return true; } };
   function anuncia(x) {
     const a = V.x.a, i = x.e ? a.v : a.l, e = C.eq(i), muere = (x.k === 'hr' || x.k === 'hc') && x.d > 14, c = $('#canto');
     const [img, gran] = { t: ['td', '¡Touchdown!'], p: ['pase', '¡Pase!'], i: ['intercepcion', '¡Intercepción!'], m: ['mvp', 'MVP'], hc: ['herida', '¡Herida!'], hr: ['herida', '¡Al suelo!'], k: ['calavera', '¡Calavera!'] }[x.k] || [x.k, OTRAS[x.k].g];
@@ -437,13 +460,13 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
       V?.fin(); const v = V = { id: i, x: undefined, vistas: null, fin() {} };
       v.fin = Nube.oye(i, d => { if (V !== v) return; v.x = d && deNube({ id: i, ...d }); let nuevas = [];
         if (v.x) { v.x.jugadas = buenas(v.x.jugadas); nuevas = porVer(i, v.x.jugadas); v.nuevas = new Set(nuevas.map(cual)); }
-        C.repinta(); if (nuevas.length) { if (document.hidden) avisa(nuevas[nuevas.length - 1]); else alDia(nuevas); }
-        for (const n of ['td', 'pase', 'intercepcion', 'mvp', 'herida', 'muerte', 'calavera', ...Object.keys(OTRAS)]) if (!v.cargadas) new Image().src = `img/directo/${n}.jpg`; v.cargadas = true; }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
+        C.repinta(); if (v.x && !document.hidden && v.x.a.e[0].ini && enVivo(v.x) && !yaPres(i)) encola([{ pres: v.x.a }]); if (nuevas.length) { if (document.hidden) avisa(nuevas[nuevas.length - 1]); else alDia(nuevas); }
+        for (const n of ['td', 'pase', 'intercepcion', 'mvp', 'herida', 'muerte', 'calavera', 'grada', ...Object.keys(OTRAS)]) if (!v.cargadas) new Image().src = `img/directo/${n}.jpg`; v.cargadas = true; }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
     }
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
     const { a, jugadas, estado } = V.x, mio = finalizado(V.x) && lazo(id(a))?.id === V.id, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = enVivo(V.x);
-    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${pdfs()}${mio ? `<a class="sec bot" data-a="corrige" href="#acta/${esc(id(a))}">Corregir el acta</a>` : ''}<button class="sec" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto, posicion: puestoDe(a, y) }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${pdfs()}${mio ? `<a class="sec bot" data-a="corrige" href="#acta/${esc(id(a))}">Corregir el acta</a>` : ''}<button class="sec" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="presenta">Ver la presentación</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto, posicion: puestoDe(a, y) }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
   }
   function unir(resto) {
     const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
@@ -479,6 +502,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     else if (a === 'avisos' && M) { if (M.siguiendo(V.id)) M.deja(V.id); else M.sigue(V.id, C.eq(V.x.a.l).nombre, C.eq(V.x.a.v).nombre); }
     else if (a === 'avisos') { if (son) { son.close(); son = null; } else { son = new AudioContext(); suena(false); if (self.Notification?.permission === 'default') Notification.requestPermission(); } C.repinta(); }
     else if (a === 'corrige') A = null;
+    else if (a === 'presenta') { cola = []; presenta(V.x.a); }
     else if (a === 'cronicaV') cronica(V.x.a, V.x.jugadas, enVivo(V.x) ? '' : `${sitio()}#directo/${V.id}`);
     else if (a === 'cronicaR') cronica(C.recibida, [], '');
     else if (a === 'croFin') $('#ventana').close();

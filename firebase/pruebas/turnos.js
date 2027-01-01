@@ -5,7 +5,7 @@ await c.route('**/js/config.js*',r=>r.fulfill({contentType:'text/javascript',bod
 const p=await c.newPage();p.on('pageerror',e=>{console.log('ERR',uid,e.message);process.exitCode=1});return p};const W=ms=>new Promise(s=>setTimeout(s,ms)),T=(p,s)=>p.textContent(s),foto=(p,n)=>p.screenshot({path:`/tmp/t/u_${n}.png`});
 const a=await ctx('ana'),v=await ctx(''),r=await ctx('bea');
 await a.goto(U+'#acta/5-tnt-chuster');await a.click('[data-a=dadoC]');await a.check('[data-t=directo]');await a.click('[data-a=empieza]');await a.waitForSelector('.nube .vivo');
-await v.goto(U);await v.click('#marcador');await v.waitForSelector('.estado .vivo');
+await v.goto(U);await v.click('#marcador');await v.waitForSelector('.estado .vivo');await v.click('[data-a=salta]');
 await a.click('.mesa [data-a=tur]');for(let i=0;i<9;i++)await a.click('.mesa [data-d="1"]');assert.match(await T(a,'.turno'),/Turno 2.*2ª parte/);await W(900);assert.match(await T(v,'.estado'),/2ª parte, turno 2/);
 await a.click('.gente li:nth-child(1) button');await a.click('#ventana [data-d="-1"]');await a.click('[data-a=mas1][data-k=t]');await foto(a,1);await a.click('[data-de]');await foto(a,2);await a.click('[data-k=esq]');await W(300);assert.match(await T(a,'.mesa'),/cae esquivando/);await foto(a,3);
 await v.waitForSelector('#canto:not([hidden])');await W(700);await foto(v,4);await W(900);

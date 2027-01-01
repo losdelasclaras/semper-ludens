@@ -138,4 +138,14 @@ if quien=='o_vue':
     posar(vendado,(0,.3,1.75),(-6,0,8),1.12);ensangrienta(.9);campo(.63);chispas((0,1,1.2),170,3.4,(1,.55,.15),28);noche(1.15);luz((0,3,1),(0,0,2),1100,1.5,(1,.45,.1));toma(a=(0,0,1.75),foco=(0,-.7,2),f=3)
 if quien=='o_pat':
     posar(bota,(.75,.1,1.35),(-38,0,-80),1.05);balon((-1.25,-.1,2.1),(.3,-.5,.3),.8);ensangrienta(.6);campo(.63,[('y',1.6,.12)]);terrones((.5,0,.1),110,2.3);chispas((-.5,-.2,1.7),80,1.5,(1,.7,.2),26);noche();toma(a=(0,0,1.75),mm=38,foco=(-.3,-.7,1.8),f=4)
+if quien=='o_grada':
+    # Público de todas las razas, para la presentación del partido.
+    T=[('blitzer',-1.75,-.6,.95,14,ROJ,.95),('enano',0,-.9,.75,0,AZU,.9),('saurio',1.8,-.6,1.0,-16,MOR,.95),
+       ('skaven',-2.6,1,2.25,18,VER,.9),('bruja',-.95,.9,2.3,6,NEG,.9),('golem',.85,1,2.3,-4,NAR,.95),('pestigor',2.65,1,2.25,-16,VER,.9),
+       ('troll',-1.9,2.7,3.65,12,ROJ,.95),('lobo',0,2.7,3.7,0,NEG,.95),('yeti',1.95,2.7,3.65,-12,AZU,.95)]
+    for k,(t,x,y,z,g,c,e) in enumerate(T): posar(figura(t,*c),(x,y,z),(random.uniform(-10,4),random.uniform(-9,9),g+random.uniform(-10,10)),e)
+    ensangrienta(.55)
+    for k in range(26):
+        x=random.uniform(-3.4,3.4);y=random.uniform(-.5,4.5);z=1+y*.62+random.uniform(1.0,1.5);a=mat('confeti%d'%(k%4),((.8,.1,.1),(.9,.7,.1),(.8,.8,.8),(.1,.3,.8))[k%4],.5);o=malla('cf',[(-.05,0,-.03),(.05,0,-.03),(.05,0,.03),(-.05,0,.03)],[(0,1,2,3)],a,False);o.location=(x,y-1,z);o.rotation_euler=(random.uniform(0,3),random.uniform(0,3),0)
+    noche(1.25,p=(0,1,2.4),cie=((.03,.05,.14),.7));luz((0,-5,6),(0,1,2.4),500,3,(1,.8,.6));camara((0,-9.2,3.1),(0,1,2.75),38,(0,-.3,1.6),5.6,900,1250)
 S.render.image_settings.file_format='PNG';S.render.filepath=f'/tmp/3d/{quien}.png';bpy.ops.render.render(write_still=True)
