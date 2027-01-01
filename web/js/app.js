@@ -25,7 +25,8 @@ const logo = (e, gira) => /^img\/equipos\/[\w-]+\.jpg\?v=\w+$/.test(e.logo || ''
 // Foto que haya puesto el entrenador en el Drive; si no, el dibujo de su puesto con los colores del equipo; si no lo hay, el casco.
 const dibujo = (j, e) => { const suya = /^img\/jugadores\/[\w-]+\.jpg\?v=\w+$/.test(j.foto || ''), p = (j.posicion || e.jugadores.find(x => x.nombre === j.nombre)?.posicion || '').replace(/^Independiente /, ''), d = `${e.id}-${PUESTOS[p]}`;
   return suya ? j.foto : FIGURAS.includes(d) ? `img/figuras/${d}.jpg` : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`; };
-const foto = (j, e) => `<span class="foto"><img src="${dibujo(j, e)}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : j.num === '★' ? '★' : '✚'}</span></span>`;
+const foto = (j, e) => `<span class="foto"><img ${Fotos.atr(e.id, j.nombre, dibujo(j, e))} alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : j.num === '★' ? '★' : '✚'}</span></span>`;
+const CAMARA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 7.5 6H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.5L15 4zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" fill="currentColor"/></svg>';
 const chip = (e, sub) => `<button class="eqn" data-eq="${esc(e.id)}">${logo(e)}<span><b>${esc(e.nombre)}</b><small>${esc(sub ?? `${e.entrenador}, ${e.raza}`)}</small></span></button>`;
 
 // Subidas («+MO» entre las habilidades adquiridas) y bajadas (columna Lesiones de la hoja).
@@ -37,7 +38,7 @@ const caidos = id => (D.cementerio || []).filter(t => !id || t.equipo === id).so
 function tumba(t) {
   const e = eq(t.equipo), f = t.ficha, n = f?.num && /^\d+$/.test(f.num) ? f.num : t.num;
   const h = f ? [[f.td, 'TD', 'TD'], [f.her, 'baja', 'bajas'], [f.kills, 'muerto', 'muertos'], [f.comp, 'pase', 'pases'], [f.int, 'intercepción', 'intercepciones'], [f.mje, 'MVP', 'MVP']].filter(x => x[0] > 0).map(x => `${+x[0]} ${x[0] === 1 ? x[1] : x[2]}`) : [];
-  return `<article class="tumba">${e && f && PUESTOS[f.posicion] ? `<img class="retrato" src="${dibujo(f, e)}" alt="">` : e ? logo(e) : ''}<b>${esc(t.nombre)}</b><small>${esc([n && `Nº ${n}`, f?.posicion, t.nombreEquipo].filter(Boolean).join(', '))}</small>
+  return `<article class="tumba">${e && f && PUESTOS[f.posicion] ? `<img class="retrato" ${Fotos.atr(e.id, f.nombre, dibujo(f, e))} alt="">` : e ? logo(e) : ''}<b>${esc(t.nombre)}</b><small>${esc([n && `Nº ${n}`, f?.posicion, t.nombreEquipo].filter(Boolean).join(', '))}</small>
 ${f ? `<p class="num">${+f.pe}<small>PE</small></p><p>${esc(h.join(', ') || 'Se fue sin estrenarse')}</p>` : ''}<p>${t.jornada ? `Jornada ${+t.jornada}, ante` : 'Cayó ante'} ${esc(t.rival)} <span class="tanteo">(${+t.f} – ${+t.c})</span></p>${t.mato ? `<p class="mato">Lo mató ${esc(t.mato)}</p>` : ''}</article>`;
 }
 const jugadores = () => D.equipos.flatMap(e => e.jugadores.map(j => ({ ...j, e })));
@@ -67,10 +68,12 @@ ${boton('acta', 'Crear acta', 'Apunta tu partido mientras juegas')}
 ${boton('equipos', 'Equipos', `${D.equipos.length} equipos y sus plantillas`)}
 ${boton('jugadores', 'Jugadores', top ? `Lidera ${esc(top.nombre)}, ${+top.pe} PE` : 'Los mejores de la liga')}
 ${boton('cementerio', 'Cementerio', D.cementerio?.length ? `${D.cementerio.length} caídos en el campo` : 'Los caídos de la liga')}
-${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : apkVieja ? '<p class="baja-apk"><a href="https://github.com/losdelasclaras/semper-ludens/raw/main/web/semper-ludens.apk">Actualizar la app: ahora avisa con el móvil bloqueado</a></p>' : ''}`;
+${boton('documentos', 'Documentos', 'Reglamento, palmarés y Blood Bowl Times')}</nav>${enWeb && !enApk ? '<p class="baja-apk"><a href="semper-ludens.apk" download>Descargar la app para Android</a></p>' : apkVieja ? '<p class="baja-apk"><a href="https://github.com/losdelasclaras/semper-ludens/raw/main/web/semper-ludens.apk">Actualizar la app: fotos de jugadores y actas en PDF</a></p>' : ''}`;
 }
 const fila = m => { const cl = x => !m.jugado ? '' : (x === 'local' ? m.tdL - m.tdV : m.tdV - m.tdL) > 0 ? ' class="gana"' : '';
   const dentro = `<span${cl('local')}>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}${m.concedido ? '<small>Concedido</small>' : m.acta ? '<small>Ver acta</small>' : m.jugado ? '' : '<small>Crear acta</small>'}</span><span${cl('visitante')}>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span>`;
+  const env = !m.acta && Acta.enviada(m.jornada, m.local, m.visitante);
+  if (env) return `<a class="par" href="${env.ir}"><span>${logo(eq(m.local))}${esc(eq(m.local).nombre)}</span><span class="num">${env.tl} – ${env.tv}<small>Ver acta</small></span><span>${logo(eq(m.visitante), 1)}${esc(eq(m.visitante).nombre)}</span></a>`;
   return m.acta ? `<a class="par" href="${drive(m.acta)}" target="_blank" rel="noopener">${dentro}</a>` : m.jugado ? `<div class="par">${dentro}</div>` : `<a class="par" href="#acta/${esc(Acta.clave(m.jornada, m.local, m.visitante))}">${dentro}</a>`; };
 
 const ctx = () => ({ D, eq, esc, logo, foto, enApk: sinImprimir, repinta: pinta });
@@ -95,7 +98,7 @@ const PINTA = {
     if (!e) return `<h2>${D.equipos.length} equipos</h2><div class="eqs">${[...D.equipos].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(x => chip(x)).join('')}</div>`;
     const r = T[e.id], ps = D.partidos.filter(m => m.local === e.id || m.visitante === e.id);
     const dato = (n, t) => `<div><span class="num">${n}</span><small>${t}</small></div>`;
-    const jug = j => `<li><div class="jt">${foto(j, e)}<span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}. ${mil(j.coste / 1000)}</small></span><span class="num pe">${+j.pe}<small>PE</small></span></div>
+    const jug = j => `<li><div class="jt"><button class="cambia" data-foto="${e.jugadores.indexOf(j)}" aria-label="Cambiar la foto de ${esc(j.nombre)}">${foto(j, e)}<i>${CAMARA}</i></button><span><b>${esc(j.nombre)}</b><small>${esc(j.posicion)}. ${mil(j.coste / 1000)}</small></span><span class="num pe">${+j.pe}<small>PE</small></span></div>
 ${atributos(j)}<p>${esc(j.iniciales)}${j.adquiridas ? `${j.iniciales ? ', ' : ''}<b>${esc(j.adquiridas)}</b>` : ''}</p>
 ${[[j.td, 'TD'], [j.her, 'bajas'], [j.comp, 'pases'], [j.int, 'intercepciones'], [j.mje, 'MVP']].some(x => x[0]) ? `<p class="hechos">${[[j.td, 'TD'], [j.her, 'bajas'], [j.comp, 'pases'], [j.int, 'intercepciones'], [j.mje, 'MVP']].filter(x => x[0]).map(x => `${+x[0]} ${x[0] === 1 ? ({ bajas: 'baja', pases: 'pase', intercepciones: 'intercepción' })[x[1]] || x[1] : x[1]}`).join(', ')}</p>` : ''}
 ${heridas(j)}${j.baja ? '<p class="lesion">Lesionado: se pierde el próximo partido</p>' : ''}</li>`;
@@ -144,6 +147,7 @@ async function carga() {
   pinta();
 }
 document.addEventListener('click', e => {
+  const f = e.target.closest('[data-foto]'); if (f) { const q = eq(equipo), j = q.jugadores[f.dataset.foto]; return Fotos.abre(q, j, dibujo(j, q), esc); }
   const b = e.target.closest('[data-eq],[data-copa]');
   if (b?.dataset.copa) { copa = b.dataset.copa; pinta(); $(`[data-copa=${copa}]`).focus(); }
   else if (b) { equipo = b.dataset.eq; if (location.hash === '#equipos') pinta(); else location.hash = 'equipos'; scrollTo(0, 0); }
@@ -152,6 +156,6 @@ document.addEventListener('click', e => {
 addEventListener('hashchange', () => { $('#ventana').open && $('#ventana').close(); pinta(); });
 document.addEventListener('visibilitychange', () => document.hidden || carga());
 setInterval(() => document.hidden || carga(), 10 * 60e3);
-pinta(); carga();
+pinta(); carga(); Fotos.empieza();
 if ('serviceWorker' in navigator && enWeb) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

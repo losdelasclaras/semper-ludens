@@ -178,3 +178,10 @@ summary small{display:block;font:400 14px/1.3 Saira,sans-serif;color:var(--sua)}
 @keyframes nieva{to{background-position:-90px 80px}}@keyframes llueve2{to{background-position:-70px 60px}}@keyframes arde{from{opacity:.55}to{opacity:1}}@keyframes gira{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.clima::before,.clima svg{animation:none!important}}
 .clima button{max-width:92px;line-height:1.15}
+
+/* Foto de cada jugador */
+body:not(.con-fotos) .cambia{pointer-events:none}body:not(.con-fotos) .cambia i{display:none}
+.cambia{position:relative;padding:0;border:0;background:none;flex:none;cursor:pointer;color:inherit}.cambia i{position:absolute;left:5px;top:5px;width:32px;height:32px;border-radius:50%;background:#120d10cc;color:#fff;display:grid;place-items:center}.cambia svg{width:19px;height:19px}.cambia:focus-visible{outline:3px solid var(--rojo);outline-offset:3px}
+#ponfoto{border:0;border-radius:18px 18px 0 0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:none;max-height:94dvh;margin:auto auto 0;padding:0 18px 24px;overflow:auto}#ponfoto[open]{display:grid;gap:14px}#ponfoto::backdrop{background:#000a}@media(min-width:700px){#ponfoto{border-radius:18px;margin:auto}}
+#ponfoto>img,#ponfoto canvas{width:min(100%,52dvh);aspect-ratio:1;object-fit:cover;border-radius:12px;justify-self:center;display:block}#ponfoto canvas{touch-action:none;cursor:grab}#ponfoto p{margin:0}
+.sube-f{display:inline-flex;align-items:center;min-height:44px;border-radius:6px;position:relative;overflow:hidden;cursor:pointer}.sube-f input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.sube-f:focus-within{outline:3px solid var(--rojo);outline-offset:3px}.zoom{display:flex;gap:14px;align-items:center;font-weight:600}.zoom input{flex:1;accent-color:var(--rojob);min-height:44px}

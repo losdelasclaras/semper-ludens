@@ -38,7 +38,15 @@ C="$B,$(jug $((T+2000)) 0 hc 16 Brontoxu)"; pon true "$C"; espera Brontoxu && ok
 adb shell input keyevent 224; sleep 3; foto 4-bloqueado
 adb shell dumpsys deviceidle unforce; adb shell wm dismiss-keyguard; sleep 2; adb shell cmd statusbar expand-notifications; sleep 3; foto 5-avisos
 toca 'Klaus Barbie'; sleep 6; foto 6-abre
-adb shell am kill org.semperludens.app
+# El PDF sale a compartir y el botón de una foto abre la galería.
+adb shell input keyevent 3; adb shell am force-stop org.semperludens.app; sleep 1; adb shell am start -W -n org.semperludens.app/.Principal --es id $ID; sleep 8
+for i in 1 2 3 4; do adb shell input swipe 500 1900 500 300 150; done; sleep 2; foto 7-abajo
+toca 'Enviar por WhatsApp en PDF'; sleep 9; foto 8-comparte
+adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qiE 'chooser|resolver' && ok "el PDF se puede enviar" || mal "no sale el menú de compartir"
+adb shell input keyevent 4; sleep 2; toca 'Guardar en PDF'; sleep 7; foto 9-guarda
+adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qi 'documentsui' && ok "el PDF se puede guardar" || mal "no deja guardar el PDF"
+toca 'SAVE'; sleep 4; adb shell ls -l /sdcard/Download /sdcard/Documents | grep -i 'acta' && ok "PDF guardado" || mal "el PDF no está"
+adb shell input keyevent 3; adb shell am kill org.semperludens.app
 pon false "$C"; adb shell input keyevent 3; espera 'Final de la' && ok "avisa del final" || mal "no avisa del final"
 sleep 6; adb shell dumpsys activity services org.semperludens.app | grep -q 'isForeground=true' && mal "sigue encendido al acabar" || ok "se apaga solo al acabar"
 avisos; adb logcat -d | grep -E 'AndroidRuntime|Directo ' | tail -40 > salida/errores.txt; grep -q 'FATAL' salida/errores.txt && mal "se cerró con error" || ok "sin cierres"

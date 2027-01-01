@@ -65,6 +65,9 @@ const Nube = (() => {
     },
     async borra(id) { const { F, db } = await ya(); await yo(); return F.deleteDoc(F.doc(db, 'actas', id)); },
     async busca(campo, valor) { const { F, db } = await ya(); return (await plazo(F.getDocs(F.query(F.collection(db, 'actas'), F.where(campo, '==', valor), F.limit(150))))).docs.map(d => ({ id: d.id, ...d.data() })); },
+    // Fotos de jugadores: solo las que han cambiado desde la última que se tiene.
+    sigueFotos(desde, fn, lista) { ya().then(({ F, db }) => F.onSnapshot(F.query(F.collection(db, 'fotos'), F.where('cambiada', '>', new Date(desde))), s => { lista(); s.docChanges().forEach(c => { const x = c.doc.data(); if (c.type !== 'removed' && x.cambiada) fn(c.doc.id, String(x.img), x.cambiada.toMillis() + 1); }); }, () => {})).catch(() => {}); },
+    async ponFoto(id, img) { const { F, db } = await plazo(ya()); await plazo(yo()); return plazo(F.setDoc(F.doc(db, 'fotos', id), { img, cambiada: F.serverTimestamp() }), 25000); },
     // Lo que ha cambiado en el último día: partidos en directo y recién acabados.
     sigueRecientes(fn) { ya().then(({ F, db }) => F.onSnapshot(F.query(F.collection(db, 'actas'), F.where('cambiada', '>', new Date(Date.now() - 24 * 3600e3)), F.limit(150)), s => fn(s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => {})).catch(() => {}); },
   };
