@@ -9,8 +9,8 @@ const Nube = (() => {
   })().catch(e => { base = null; throw e; });
   const yo = () => quien ||= ya().then(async ({ F, auth }) => { await auth.authStateReady(); return (auth.currentUser || (await F.signInAnonymously(auth)).user).uid; }).then(u => { try { localStorage.setItem('nube-yo', 1); } catch { /* privado */ } return u; }).catch(e => { quien = null; throw e; });
   const azar = () => Array.from(crypto.getRandomValues(new Uint8Array(20)), b => 'abcdefghijkmnpqrstuvwxyz23456789'[b & 31]).join('');
-  const lado = s => { const { js, ...r } = s; return { ...r, js: Object.fromEntries(js.map(p => [clave(p), p])) }; };
-  const vuelve = d => ({ ...d, id: undefined, e: [d.e0, d.e1].map(s => ({ ...s, js: Object.values(s?.js || {}) })) });
+  const lado = s => { const { js, ot, ...r } = s; return { ...r, ot: Object.fromEntries(ot.map(({ id, ...o }) => [id, o])), js: Object.fromEntries(js.map(p => [clave(p), p])) }; };
+  const vuelve = d => ({ ...d, id: undefined, e: [d.e0, d.e1].map(s => ({ ...s, js: Object.values(s?.js || {}), ot: Object.entries(s?.ot || {}).map(([id, o]) => ({ ...o, id })) })) });
   const plazo = (p, ms = 12000) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('sin conexión')), ms))]);
 
   // Qué ha cambiado entre dos versiones del acta: campos que escribir y jugadas que contar o retirar.
@@ -18,12 +18,14 @@ const Nube = (() => {
     const campos = [], nuevas = [], fuera = [];
     for (const k of ['ent', 'conc']) if (a[k] !== b[k]) campos.push([[k], b[k]]);
     for (const i of [0, 1]) {
-      for (const k in b.e[i]) if (k !== 'js' && a.e[i][k] !== b.e[i][k]) campos.push([[`e${i}`, k], b.e[i][k]]);
+      for (const k in b.e[i]) if (k !== 'js' && k !== 'ot' && a.e[i][k] !== b.e[i][k]) campos.push([[`e${i}`, k], b.e[i][k]]);
+      for (const o of b.e[i].ot) if (!a.e[i].ot.some(x => x.id === o.id)) { const { id, ...x } = o; campos.push([[`e${i}`, 'ot', id], x]); }
+      for (const o of a.e[i].ot) if (!b.e[i].ot.some(x => x.id === o.id)) campos.push([[`e${i}`, 'ot', o.id], undefined]);
       const A = new Map(a.e[i].js.map(p => [clave(p), p])), B = new Map(b.e[i].js.map(p => [clave(p), p]));
       for (const c of new Set([...A.keys(), ...B.keys()])) {
         const p = A.get(c), q = B.get(c); if (JSON.stringify(p) === JSON.stringify(q)) continue;
         campos.push([[`e${i}`, 'js', c], q]);
-        const de = { e: i, n: (q || p).n, nom: (q || p).nom };
+        const de = { e: i, n: (q || p).n, nom: (q || p).nom, ...(b.e[0].tur && { tu: b.e[0].tur }) };
         for (const k of ['t', 'p', 'i', 'm']) { const n = (q?.[k] || 0) - (p?.[k] || 0); for (let x = 0; x < Math.abs(n); x++) (n > 0 ? nuevas : fuera).push({ ...de, k, d: 0 }); }
         for (const k of ['hc', 'hr', 'k']) { const s = [...(q?.[k] || [])]; for (const x of p?.[k] || []) { const w = s.indexOf(x); if (w < 0) fuera.push({ ...de, k, d: x }); else s.splice(w, 1); } for (const x of s) nuevas.push({ ...de, k, d: x }); }
       }

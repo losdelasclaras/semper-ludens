@@ -8,8 +8,23 @@ const Acta = (() => {
   // Fases: 0 antes de iniciar, 1 en juego, 2 finalizado (se cierra el acta). Clima, inicio y final son del partido, pero viajan
   // en el lado local (e[0].cli, .ini, .fin): las reglas de la base de datos no admiten campos nuevos fuera de los dos equipos.
   // Dados guardados por equipo: dp público (2D6), dt tesorería (1D6), df Fan Factor (3D6 o 2D6).
-  const DADOS = [['cli', 2, 12], ['ini', 0, 9e15], ['fin', 0, 9e15], ['dp', 2, 12], ['dt', 1, 6], ['df', 2, 18]];
+  const DADOS = [['cli', 2, 12], ['ini', 0, 9e15], ['fin', 0, 9e15], ['dp', 2, 12], ['dt', 1, 6], ['df', 2, 18], ['tur', 11, 44]];
   const CLIMAS = [['Calor sofocante', '1D3 jugadores al azar de cada equipo no vuelven tras cada entrada.'], ['Muy soleado', '−1 a todos los pases.'], ['Buen tiempo', 'Sin efecto.'], ['Lluvia', '−1 a atrapar, interceptar o recoger el balón del suelo.'], ['Ventisca', 'Solo pases rápidos y cortos. Forzar una casilla falla con 1-2.']];
+  // Jugadas sueltas: no cuentan para el acta oficial, pero salen en el directo y en la crónica. Van en e[i].ot, no en «jugadas»,
+  // porque la app de Android (versión 4) lee esa lista y no las conoce. s: también puede ser del equipo, sin jugador.
+  const OTRAS = {
+    esq: { t: 'Cae esquivando', g: '¡Al suelo!', f: 'cae esquivando' }, forz: { t: 'Cae forzando', g: '¡Se pasó!', f: 'cae forzando' },
+    dob: { t: 'Doble 1', g: '¡Doble 1!', f: 'saca un doble 1', s: 1 }, rec: { t: 'Se le escapa al recogerlo', g: '¡Se le escapa!', f: 'no consigue recoger el balón' },
+    per: { t: 'Pierde el balón', g: '¡Balón suelto!', f: 'pierde el balón', s: 1 }, rob: { t: 'Quita el balón al rival', g: '¡Robo!', f: 'le quita el balón al rival' },
+    pf: { t: 'Pase fallado', g: '¡Pase fallado!', f: 'falla el pase' }, pub: { t: 'Empujado al público', g: '¡Al público!', f: 'acaba entre el público' },
+    fal: { t: 'Hace una falta', g: '¡Falta!', f: 'hace una falta' }, exp: { t: 'Expulsado', g: '¡Expulsado!', f: 'se va expulsado' },
+    arb: { t: 'Discute con el árbitro', g: '¡Árbitro!', f: 'discute con el árbitro', s: 1 }, sob: { t: 'Soborno', g: '¡Soborno!', f: 'soborna al árbitro', s: 1 },
+    ko: { t: 'Queda KO', g: '¡KO!', f: 'queda KO' }, vue: { t: 'Vuelve del KO', g: '¡Ha vuelto!', f: 'se recupera y vuelve del KO' },
+    seg: { t: 'Segunda oportunidad gastada', g: '¡Otra vez!', f: 'gasta una segunda oportunidad', s: 1 }, pat: { t: 'Patada inicial', g: '¡Patada!' } };
+  const PATADAS = ['Árbitro intimidado', 'Tiempo muerto', 'Defensa sólida', 'Patada alta', 'Los hinchas animan', 'Entrenador brillante', 'Cambio de clima', 'Anticipación', '¡Penetración!', 'Pedrada', 'Invasión de campo'];
+  // Turno: parte por diez más turno. La prórroga (solo en play-off) son las partes 3 y 4, de cuatro turnos.
+  const turnos = a => [1, 2, ...(a.j ? [] : [3, 4])].flatMap(p => Array.from({ length: p < 3 ? 8 : 4 }, (_, i) => p * 10 + i + 1));
+  const parte = t => { const p = Math.floor(t / 10); return p < 3 ? `${p}ª parte` : `Prórroga, ${p - 2}ª parte`; }, enTurno = t => t ? `${parte(t)}, turno ${t % 10}` : '';
   const SOL = '<circle cx="24" cy="24" r="9" fill="#ffd84d"/><path d="M24 4v7M24 37v7M4 24h7M37 24h7M10 10l5 5M33 33l5 5M38 10l-5 5M15 33l-5 5" stroke="#ffd84d" stroke-width="4" stroke-linecap="round"/>', NUBEI = c => `<path d="M14 30a8 8 0 0 1 1-16 11 11 0 0 1 21 3 7 7 0 0 1-1 13z" fill="${c}"/>`;
   const ICONO = ['<path d="M25 3c3 9 13 13 13 25a14 14 0 0 1-28 0c0-7 5-9 6-15 4 2 5 5 5 8 4-4 6-10 4-18z" fill="#ff8a3c"/><path d="M24 24c2 5 6 6 6 11a6 6 0 0 1-12 0c0-5 5-6 6-11z" fill="#ffd84d"/>', SOL, `<g transform="translate(9 -5) scale(.8)">${SOL}</g><g transform="translate(-2 10)">${NUBEI('#fff')}</g>`, NUBEI('#c9d6e4') + '<path d="M16 35l-3 9M25 35l-3 9M34 35l-3 9" stroke="#6fb7ff" stroke-width="4" stroke-linecap="round"/>', NUBEI('#e8eef4') + '<path d="M14 36v8M10 40h8M25 37v8M21 41h8M36 36v8M32 40h8" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'];
   const cual2 = t => t === 2 ? 0 : t === 3 ? 1 : t < 11 ? 2 : t - 8;
@@ -30,6 +45,7 @@ const Acta = (() => {
       for (const [k] of NUMS) r[k] = entre(s?.[k], k === 'fama' ? -9 : 0, 99999);
       for (const [k] of TXT) r[k] = txt(s?.[k], 600);
       for (const [k, a, b] of DADOS) r[k] = entre(s?.[k], a, b);
+      r.ot = (Array.isArray(s?.ot) ? s.ot : []).filter(o => /^\d{13}[a-z]{2}$/.test(o?.id) && Object.hasOwn(OTRAS, o.k)).slice(0, 200).map(o => ({ id: o.id, k: o.k, n: txt(o.n, 4), nom: txt(o.nom, 60), d: entre(o.d, 0, 16) || 0, tu: entre(o.tu, 0, 44) || 0 })).sort((a, b) => a.id < b.id ? -1 : 1);
       return r; };
     const lista = a => (Array.isArray(a) ? a : []).slice(0, 20).map(x => entre(x, 1, 16)).filter(Boolean);
     return { j: entre(o.j, 0, 99) || 0, l: o.l, v: o.v, ent: entre(o.ent, 0, 9999), conc: o.conc === 1 || o.conc === 2 ? o.conc : 0, e: [eq(o.e?.[0]), eq(o.e?.[1])] };
@@ -76,7 +92,7 @@ const Acta = (() => {
   const td = (a, i) => a.conc ? (a.conc - 1 === i ? 0 : 2) : suma(a.e[i], 't');
   const calav = p => p.k.reduce((a, b) => a + b, 0);
   const final = s => s.tf ?? (s.ti !== null && s.rec !== null ? s.ti + s.rec : null);
-  const vacia = a => !a.conc && a.e.every(s => s.js.every(vacio));
+  const vacia = a => !a.conc && a.e.every(s => s.js.every(vacio) && !s.ot.length);
   const fase = a => a.e[0].fin || a === A && N?.meta?.estado === 'enviada' ? 2 : a.e[0].ini || a === A && N || !vacia(a) ? 1 : 0;
   const gano = (a, i) => Math.sign(td(a, i) - td(a, 1 - i));
   // Lo que sale de los dados, según el reglamento de la liga (páginas 42 a 45). Si no hay dado apuntado, no toca lo escrito a mano.
@@ -128,7 +144,7 @@ ${b.length ? `<section class="jor"><h3>Empezadas en este dispositivo</h3>${b.map
 ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jornada ${+j}</h3>${pend.filter(m => m.jornada === j).map(m => ({ j, l: m.local, v: m.visitante })).filter(a => !tiene.has(id(a))).map(a => f(a, 'Crear acta')).join('') || '<p class="nota">Ya las tienes todas empezadas.</p>'}</section>`).join('')}
 <section class="jor"><h3>Play-off u otro partido</h3><div class="campos"><label>Local<select id="otroL">${op}</select></label><label>Visitante<select id="otroV">${op}</select></label></div><p class="fila"><button class="pri" data-a="otro">Crear acta</button></p><p class="aviso" id="otroAviso" role="status"></p></section>${Nube.lista() ? '<div id="enNube"><p class="aviso">Buscando partidos finalizados…</p></div>' : ''}`;
   }
-  const deNube = d => { const a = limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: Array.isArray(d.jugadas) ? d.jugadas : [], ms: d.cambiada?.toMillis?.() || 0 }; };
+  const deNube = d => { const a = limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: [...(Array.isArray(d.jugadas) ? d.jugadas : []), ...a.e.flatMap((s, e) => s.ot.map(o => ({ ...o, e, ms: +o.id.slice(0, 13) })))], ms: d.cambiada?.toMillis?.() || 0 }; };
   // Un directo que lleva dos horas sin moverse se da por olvidado y deja de anunciarse; si alguien apunta algo, vuelve.
   // Si además no tiene ni una jugada, a los diez minutos: casi siempre es que alguien pulsó sin querer.
   const reciente = x => x && Date.now() - x.ms < (x.jugadas.length || x.a.e[0].ini ? 120 : 10) * 60e3;
@@ -192,7 +208,7 @@ ${env ? '<div class="enviada"><b>Partido finalizado y acta enviada</b><p>El orga
   }
   function editar() {
     const { esc, eq, foto } = C, tab = (n, t) => `<button role="tab" aria-selected="${lado === n}" data-a="lado" data-n="${n}">${esc(t)}</button>`, f = fase(A);
-    if (tras !== id(A)) { tras = id(A); antes = -1; cand = [new Set(), new Set()]; masDatos = quiere = false; }
+    if (tras !== id(A)) { tras = id(A); antes = -1; hecho = ''; cand = [new Set(), new Set()]; masDatos = quiere = false; }
     if (f === 2 && antes !== 2) lado = 2; else if (f !== 2 && lado === 2) lado = 0;
     antes = f;
     // El mismo partido ya se está retransmitiendo desde otro sitio: se avisa para no empezar una segunda acta sin querer.
@@ -204,9 +220,27 @@ ${env ? '<div class="enviada"><b>Partido finalizado y acta enviada</b><p>El orga
       c = `<ul class="gente">${gente(lado).map(({ hoja, p }) => { const x = p.hc ? partes(p) : []; return `<li><button data-a="jugador" data-n="${esc(p.n)}" data-nom="${esc(p.nom)}">${foto({ ...hoja, num: p.n }, e)}<span><b>${esc(p.nom)}</b><small>${esc(hoja ? hoja.posicion : 'Añadido a mano')}${hoja?.baja && A.j === e.hojaJornada + 1 ? '. Según su hoja, se pierde este partido' : ''}</small>${x.length ? `<span class="marcas">${x.map(t => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</span></button></li>`; }).join('')}</ul>
 <div class="campos otro"><label>Nº<input id="masN" inputmode="numeric" maxlength="3"></label><label>Independiente, estelar o fichaje<input id="masNom" maxlength="60" placeholder="Nombre"></label><button class="sec" data-a="mas">Añadir</button></div>`;
     } else c = cierre();
-    const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${N ? `<p>${m?.directo ? '<b class="vivo">En directo</b> ' : ''}Acta compartida: lo que apunte cualquiera de los dos se ve al momento.</p>` : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="sec" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
+    const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${m?.directo ? '<p><b class="vivo">En directo</b> Lo que apuntes se ve al momento.</p>' : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="sec" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
     const nada = f === 1 && vacia(A), anula = `<button class="${seguro ? 'pri' : nada ? 'sec' : 'pel'}" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez' : 'Anular este partido'}</button><span class="aviso" id="dichoB" role="status"></span>`;
-    return `${cartel(A, f === 1 ? '<button data-a="clima">Cambiar</button>' : '')}${f === 1 ? `<p class="fila"><button class="pri" data-a="acaba">Finalizar el partido</button>${nada ? anula : ''}</p>` : ''}${aviso}${f === 2 && N?.meta?.estado === 'enviada' ? '' : nube}<div class="tabs${f === 1 ? ' dos' : ''}" role="tablist">${f === 2 ? tab(2, 'Cerrar el acta') : ''}${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}</div>${c}${nada ? '' : `<p class="fila anula">${anula}</p>`}`;
+    const ots = f === 1 ? A.e.flatMap((s, e) => s.ot.map(o => ({ ...o, e }))).sort((x, y) => x.id < y.id ? 1 : -1) : [];
+    if (f === 1) c += `${ots.length ? `<section class="sueltas"><h3>Otras jugadas apuntadas</h3><ul>${ots.map(o => `<li><i style="background-image:url(img/directo/${o.k}.jpg)"></i><span>${esc(deOtra(o))}<small>${esc([enTurno(o.tu), o.k !== 'pat' && eq(o.e ? A.v : A.l).nombre].filter(Boolean).join('. '))}</small></span><button class="pel" data-a="otQuita" data-id="${o.id}">Quitar</button></li>`).join('')}</ul></section>` : ''}<div class="mesa">${hecho ? `<p role="status">Apuntado: ${esc(hecho)}</p>` : ''}${turno()}<button class="pri" data-a="otras">Otra jugada</button></div>`;
+    return `${cartel(A, f === 1 ? '<button data-a="clima">Cambiar</button>' : '')}${f === 1 ? `<p class="fila"><button class="pri" data-a="acaba">Finalizar el partido</button>${nada ? anula : ''}</p>` : ''}${aviso}${f === 2 && N?.meta?.estado === 'enviada' ? '' : nube}<div class="tabs${f === 1 ? ' dos' : ''}" role="tablist">${f === 2 ? tab(2, 'Cerrar el acta') : ''}${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}</div>${f === 1 ? c.replace('<div class="mesa">', `${nada ? '' : `<p class="fila anula">${anula}</p>`}<div class="mesa">`) : c + `<p class="fila anula">${anula}</p>`}`;
+  }
+  // Parte y turno: opcional. Se queda puesto y se apunta con cada jugada.
+  let hecho = '', de = null, vista = '';
+  const turno = () => { const t = A.e[0].tur; return t ? `<div class="turno"><button data-a="tur" data-d="-1" aria-label="Turno anterior">−</button><p><b>Turno ${t % 10}</b><small>${parte(t)}</small></p><button data-a="tur" data-d="1" aria-label="Turno siguiente">+</button></div>` : '<button class="sec" data-a="tur" data-d="1">Apuntar el turno</button>'; };
+  const tira16 = k => `<i style="background-image:url(img/directo/${k}.jpg)"></i>`;
+  function otras(k) {
+    const { esc, eq } = C, d = $('#ventana'), o = OTRAS[k], tit = t => `<div class="tit"><h3>${esc(t)}</h3><button class="sec" data-a="${k ? 'otras' : 'cierra'}">${k ? 'Atrás' : 'Cerrar'}</button></div>`;
+    vista = 'otras';
+    d.innerHTML = !k ? `${tit(de ? `¿Qué ha hecho ${de.nom}?` : 'Otra jugada')}<div>${turno()}</div><div class="tiles">${Object.entries(OTRAS).filter(([x]) => !de || x !== 'pat').map(([x, y]) => `<button data-a="ot" data-k="${x}">${tira16(x)}<span>${y.t}</span></button>`).join('')}</div>`
+      : k === 'pat' ? `${tit('¿Qué ha salido en la patada inicial?')}<div class="cands">${PATADAS.map((t, n) => `<button data-a="otPon" data-k="pat" data-d="${n + 1}">${t}</button>`).join('')}</div>`
+        : `${tit(o.t)}<p>¿Quién?</p>${[0, 1].map(i => `<h4>${esc(eq(i ? A.v : A.l).nombre)}</h4><div class="cands">${o.s ? `<button data-a="otPon" data-k="${k}" data-e="${i}">El equipo</button>` : ''}${gente(i).map(({ p }) => `<button data-a="otPon" data-k="${k}" data-e="${i}" data-n="${esc(p.n)}" data-nom="${esc(p.nom)}">${esc(p.n)}. ${esc(p.nom)}</button>`).join('')}</div>`).join('')}`;
+    d.scrollTop = 0; if (!d.open) d.showModal();
+  }
+  function otPon(k, i, n = '', nom = '', d = 0) {
+    const o = { id: Date.now() + 'abcdefghijklmnopqrstuvwxyz'[dado(26) - 1] + 'abcdefghijklmnopqrstuvwxyz'[dado(26) - 1], k, n, nom, d, tu: A.e[0].tur || 0 };
+    A.e[i].ot.push(o); hecho = deOtra(o); guarda(); $('#ventana').close();
   }
   function repaso() {
     const f = [], n = i => C.eq(i ? A.v : A.l).nombre;
@@ -235,11 +269,12 @@ ${TXT.filter(([x]) => s[x]).map(([x, y]) => `<p><b>${y}:</b> ${esc(s[x])}</p>`).
     const d = $('#ventana'), p = ficha(quien.n, quien.nom), { esc } = C;
     const paso = (k, t) => `<div class="paso"><span>${t}</span><button data-a="menos" data-k="${k}" aria-label="Quitar ${t}">−</button><b class="num">${p[k]}</b><button data-a="mas1" data-k="${k}" aria-label="Sumar ${t}">+</button></div>`;
     const her = (k, t) => `<label>${t}<select data-h="${k}"><option value="">Añadir (resultado del 1D16)</option>${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">${i + 1}: ${GRAV(i + 1)}</option>`).join('')}</select></label>${p[k].length ? `<p class="marcas">${p[k].map((h, i) => `<button data-a="quita" data-k="${k}" data-i="${i}" aria-label="Quitar ${GRAV(h)}, ${h}">${h}: ${GRAV(h)} ✕</button>`).join('')}</p>` : ''}`;
-    d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3><button class="pri" data-a="cierra">Listo</button></div>${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
+    vista = 'jugador';
+    d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3><button class="pri" data-a="cierra">Listo</button></div>${fase(A) === 1 ? `<div>${turno()}</div>` : ''}${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
 ${her('hc', 'Heridas causadas (H+)')}${her('hr', 'Heridas recibidas (H−)')}
 ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" maxlength="80" value="${esc(p.sec)}" placeholder="Por ejemplo, −1 MO"></label>` : ''}
 <label>Calaveras (Trofeo Ayusín-Lombardi)<select data-h="k"><option value="">Añadir bloqueo fallado</option>${CAL.map(([t, n]) => `<option value="${n}">${t}: ${n} ${n === 1 ? 'punto' : 'puntos'}</option>`).join('')}</select></label>${p.k.length ? `<p class="marcas">${p.k.map((n, i) => `<button data-a="quita" data-k="k" data-i="${i}" aria-label="Quitar ${n} puntos">${n} ${n === 1 ? 'punto' : 'puntos'} ✕</button>`).join('')}</p>` : ''}
-${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc(p.sub)}" placeholder="Por ejemplo, Placar"></label>` : ''}${p.x ? '<p><button class="pel" data-a="fuera">Quitar a este jugador del acta</button></p>' : ''}`;
+${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de este jugador</button>' : ''}${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc(p.sub)}" placeholder="Por ejemplo, Placar"></label>` : ''}${p.x ? '<p><button class="pel" data-a="fuera">Quitar a este jugador del acta</button></p>' : ''}`;
     if (!d.open) d.showModal();
   }
   const cierra = () => { if (!A) return; A.e.forEach(s => { s.js = s.js.filter(p => !vacio(p)); }); guarda(); C.repinta(); };
@@ -270,6 +305,9 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
     diN('Conectando…');
     try { await comparte(false); await fn(); diN(''); } catch (e) { console.warn('nube', e); diN('No se ha podido conectar. Comprueba la conexión y vuelve a intentarlo. Lo apuntado sigue en este dispositivo.'); }
   }
+  // Un partido iniciado se guarda también en la base de datos, sin anunciarlo: así queda el orden y el turno de cada jugada.
+  const comparteYa = () => { if (Nube.lista() && A && !N && A.e[0].ini && !A.e[0].fin) comparte(false).then(() => C.repinta()).catch(e => console.warn('nube', e)); };
+  addEventListener('online', comparteYa);
   const pon = campos => Nube.escribe(N.id, { campos: Object.entries(campos).map(([k, v]) => [[k], v]) });
 
   async function envia(copiar) {
@@ -284,8 +322,9 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
   }
 
   // Directo: marcador, jugadas según se apuntan y el acta debajo.
-  const frase = x => ({ t: `¡Touchdown de ${x.nom}!`, p: `Pase completado de ${x.nom}`, i: `Intercepción de ${x.nom}`, m: `${x.nom}, MVP del partido`, hc: `${x.nom} causa una herida: ${GRAV(x.d).toLowerCase()}`, hr: `${x.nom} cae: ${GRAV(x.d).toLowerCase()}`, k: `${x.nom} falla un bloqueo con calavera` })[x.k];
-  const buenas = l => l.map(x => ({ ms: entre(x?.ms, 0, 9e15) || 0, e: x?.e === 1 ? 1 : 0, k: x?.k, n: txt(x?.n, 4), nom: txt(x?.nom, 60), d: entre(x?.d, 0, 16) || 0 })).filter(x => ['t', 'p', 'i', 'm', 'hc', 'hr', 'k'].includes(x.k)).sort((a, b) => a.ms - b.ms);
+  const deOtra = x => x.k === 'pat' ? `Patada inicial${x.d ? `: ${PATADAS[x.d - 1]}` : ''}` : x.nom ? `${x.nom} ${OTRAS[x.k].f}` : OTRAS[x.k].t;
+  const frase = x => OTRAS[x.k] ? deOtra(x) : ({ t: `¡Touchdown de ${x.nom}!`, p: `Pase completado de ${x.nom}`, i: `Intercepción de ${x.nom}`, m: `${x.nom}, MVP del partido`, hc: `${x.nom} causa una herida: ${GRAV(x.d).toLowerCase()}`, hr: `${x.nom} cae: ${GRAV(x.d).toLowerCase()}`, k: `${x.nom} falla un bloqueo con calavera` })[x.k];
+  const buenas = l => l.map(x => ({ ms: entre(x?.ms, 0, 9e15) || 0, e: x?.e === 1 ? 1 : 0, k: x?.k, n: txt(x?.n, 4), nom: txt(x?.nom, 60), d: entre(x?.d, 0, 16) || 0, tu: entre(x?.tu, 0, 44) || 0 })).filter(x => Object.hasOwn(OTRAS, x.k) || ['t', 'p', 'i', 'm', 'hc', 'hr', 'k'].includes(x.k)).sort((a, b) => a.ms - b.ms);
   let son = null;
   function suena(td) { if (!son) return; const t = son.currentTime; (td ? [523, 659, 784, 1047] : [880]).forEach((f, i) => { const o = son.createOscillator(), g = son.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.25, t + i * .14); g.gain.exponentialRampToValueAtTime(.001, t + i * .14 + .3); o.connect(g).connect(son.destination); o.start(t + i * .14); o.stop(t + i * .14 + .32); }); navigator.vibrate?.(td ? [120, 60, 240] : 90); }
   // Cada dispositivo recuerda qué jugadas ha visto de los últimos partidos que ha seguido.
@@ -305,7 +344,7 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
   function resume(l) {
     const a = V.x.a, c = $('#canto'), m = [0, 0], de = new Set(l.map(cual)), IMG = { t: 'td', p: 'pase', i: 'intercepcion', m: 'mvp', hc: 'herida', hr: 'herida', k: 'calavera' };
     const f = V.x.jugadas.map(y => { if (y.k === 't') m[y.e]++; return { y, mar: `${m[0]} – ${m[1]}` }; }).filter(z => de.has(cual(z.y)));
-    c.className = 'resumen'; c.innerHTML = `<div class="ev-r"><b>Mientras no estabas</b><p>${l.length} jugadas, en orden. Toca para seguir.</p><ol>${f.map(({ y, mar }) => `<li><i style="background-image:url(img/directo/${/^h/.test(y.k) && y.d > 14 ? 'muerte' : IMG[y.k]}.jpg)"></i><span>${C.esc(frase(y))}<small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${C.esc(C.eq(y.e ? a.v : a.l).nombre)}</small></span>${y.k === 't' ? `<span class="num">${mar}</span>` : ''}</li>`).join('')}</ol></div>`;
+    c.className = 'resumen'; c.innerHTML = `<div class="ev-r"><b>Mientras no estabas</b><p>${l.length} jugadas, en orden. Toca para seguir.</p><ol>${f.map(({ y, mar }) => `<li><i style="background-image:url(img/directo/${/^h/.test(y.k) && y.d > 14 ? 'muerte' : IMG[y.k] || y.k}.jpg)"></i><span>${C.esc(frase(y))}<small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${C.esc(C.eq(y.e ? a.v : a.l).nombre)}</small></span>${y.k === 't' ? `<span class="num">${mar}</span>` : ''}</li>`).join('')}</ol></div>`;
     c.hidden = false; clearTimeout(c.t);
   }
   // Las jugadas que llegan juntas salen de una en una; se cierran solas o al tocarlas.
@@ -316,10 +355,10 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#canto').hidden) sigue(); });
   function anuncia(x) {
     const a = V.x.a, i = x.e ? a.v : a.l, e = C.eq(i), muere = (x.k === 'hr' || x.k === 'hc') && x.d > 14, c = $('#canto');
-    const [img, gran] = { t: ['td', '¡Touchdown!'], p: ['pase', '¡Pase!'], i: ['intercepcion', '¡Intercepción!'], m: ['mvp', 'MVP'], hc: ['herida', '¡Herida!'], hr: ['herida', '¡Al suelo!'], k: ['calavera', '¡Calavera!'] }[x.k];
-    const pasa = x.k === 'k' ? `${x.nom} falla el bloqueo` : x.k === 'hc' ? `${x.nom} causa: ${GRAV(x.d).toLowerCase()}` : x.k === 'hr' ? `${x.nom}: ${GRAV(x.d).toLowerCase()}` : x.nom;
-    c.className = 'j-' + x.k; c.innerHTML = `<div class="ev-img" style="background-image:url(img/directo/${muere ? 'muerte' : img}.jpg)"></div>${x.k === 't' ? `<div class="papel">${Array.from({ length: 36 }, (_, n) => `<i style="left:${n * 37 % 100}%;animation-delay:${(n * 53 % 100) / 90}s;background:${['#ffd84d', '#fff', '#c2242f', '#a5d610'][n % 4]}"></i>`).join('')}</div>` : ''}<div class="ev-t"><b>${muere ? '¡Muerto!' : gran}</b><div class="ev-j">${C.foto({ num: x.n, nombre: x.nom, foto: e.jugadores.find(y => y.nombre === x.nom)?.foto }, e)}<span>${C.esc(pasa)}<small>${C.esc(e.nombre)}</small></span></div><div class="ev-m">${C.logo(C.eq(a.l))}<span class="num">${hasta(x)}</span>${C.logo(C.eq(a.v), 1)}</div></div>`;
-    c.hidden = false; clearTimeout(c.t); c.t = setTimeout(sigue, x.k === 't' || muere ? 5500 : 3800);
+    const [img, gran] = { t: ['td', '¡Touchdown!'], p: ['pase', '¡Pase!'], i: ['intercepcion', '¡Intercepción!'], m: ['mvp', 'MVP'], hc: ['herida', '¡Herida!'], hr: ['herida', '¡Al suelo!'], k: ['calavera', '¡Calavera!'] }[x.k] || [x.k, OTRAS[x.k].g];
+    const pasa = OTRAS[x.k] ? deOtra(x) : x.k === 'k' ? `${x.nom} falla el bloqueo` : x.k === 'hc' ? `${x.nom} causa: ${GRAV(x.d).toLowerCase()}` : x.k === 'hr' ? `${x.nom}: ${GRAV(x.d).toLowerCase()}` : x.nom;
+    c.className = 'j-' + x.k; c.innerHTML = `<div class="ev-img" style="background-image:url(img/directo/${muere ? 'muerte' : img}.jpg)"></div>${x.k === 't' ? `<div class="papel">${Array.from({ length: 36 }, (_, n) => `<i style="left:${n * 37 % 100}%;animation-delay:${(n * 53 % 100) / 90}s;background:${['#ffd84d', '#fff', '#c2242f', '#a5d610'][n % 4]}"></i>`).join('')}</div>` : ''}<div class="ev-t"><b>${muere ? '¡Muerto!' : gran}</b><div class="ev-j">${x.nom ? C.foto({ num: x.n, nombre: x.nom, foto: e.jugadores.find(y => y.nombre === x.nom)?.foto }, e) : ''}<span>${C.esc(pasa)}<small>${C.esc([x.k !== 'pat' && e.nombre, enTurno(x.tu)].filter(Boolean).join('. '))}</small></span></div><div class="ev-m">${C.logo(C.eq(a.l))}<span class="num">${hasta(x)}</span>${C.logo(C.eq(a.v), 1)}</div></div>`;
+    c.hidden = false; clearTimeout(c.t); c.t = setTimeout(sigue, x.k === 't' || muere ? 5500 : OTRAS[x.k] ? 3200 : 3800);
     suena(x.k === 't');
   }
   function directo(resto) {
@@ -330,12 +369,12 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
       v.fin = Nube.oye(i, d => { if (V !== v) return; v.x = d && deNube({ id: i, ...d }); let nuevas = [];
         if (v.x) { v.x.jugadas = buenas(v.x.jugadas); nuevas = porVer(i, v.x.jugadas); v.nuevas = new Set(nuevas.map(cual)); }
         C.repinta(); if (nuevas.length) { if (document.hidden) avisa(nuevas[nuevas.length - 1]); else alDia(nuevas); }
-        for (const n of ['td', 'pase', 'intercepcion', 'mvp', 'herida', 'muerte', 'calavera']) if (!v.cargadas) new Image().src = `img/directo/${n}.jpg`; v.cargadas = true; }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
+        for (const n of ['td', 'pase', 'intercepcion', 'mvp', 'herida', 'muerte', 'calavera', ...Object.keys(OTRAS)]) if (!v.cargadas) new Image().src = `img/directo/${n}.jpg`; v.cargadas = true; }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
     }
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
     const { a, jugadas, estado } = V.x, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = enVivo(V.x);
-    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}</p>${completa(a, `${C.enApk ? '' : '<button class="sec" data-a="imprimeV">Imprimir o guardar en PDF</button>'}<button class="pri" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l))}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc(eq(y.e ? a.v : a.l).nombre)}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${C.enApk ? '' : '<button class="sec" data-a="imprimeV">Imprimir o guardar en PDF</button>'}<button class="pri" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
   }
   function unir(resto) {
     const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
@@ -385,6 +424,15 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
     else if (a === 'avisaorg') manda(`${resumen(A)}\n${sitio()}#directo/${N.id}`);
     else if (a === 'siguenos') manda(`${nombres(A)}, en directo:\n${sitio()}#directo/${N.id}`);
     else if (a === 'lado') { lado = +b.dataset.n; C.repinta(); $('[role=tab][aria-selected=true]')?.focus(); }
+    else if (a === 'tur') {
+      const l = turnos(A), n = l.indexOf(A.e[0].tur) + +b.dataset.d; A.e[0].tur = n < 0 ? null : l[Math.min(n, l.length - 1)]; hecho = ''; guarda();
+      const abierta = $('#ventana').open; if (!abierta) C.repinta(); else if (vista === 'otras') otras(); else ventana();
+      (abierta ? $('#ventana') : $('#main')).querySelector(`[data-a=tur][data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true });
+    }
+    else if (a === 'otras') { if (b.dataset.de && quien) { de = { ...quien, i: lado }; quien = null; } else if (!$('#ventana').open) { quien = null; de = null; } otras(); }
+    else if (a === 'ot') { if (de) otPon(b.dataset.k, de.i, de.n, de.nom); else otras(b.dataset.k); }
+    else if (a === 'otPon') { const { k, e: i, n, nom, d } = b.dataset; otPon(k, +i || 0, n, nom, +d || 0); if (k === 'pat' && PATADAS[d - 1] === 'Cambio de clima') $('#main [data-a=clima]')?.click(); }
+    else if (a === 'otQuita') { A.e.forEach(s => { s.ot = s.ot.filter(o => o.id !== b.dataset.id); }); hecho = ''; guarda(); C.repinta(); }
     else if (a === 'dadoC') ponDado('cli', 0, dado(6) + dado(6));
     else if (a === 'dadoP') { A.e.forEach(s => { s.dp = dado(6) + dado(6); }); ponDado('dp', 0, A.e[0].dp); }
     else if (a === 'dadoT') ponDado(b.dataset.k, +b.dataset.e, b.dataset.k === 'dt' ? dado(6) : dado(6) + dado(6) + (gano(A, +b.dataset.e) > 0 ? dado(6) : 0));
@@ -393,6 +441,7 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
       if (!A.e[0].cli) { $('#dichoI').textContent = 'Falta la tirada de clima: está arriba, en el paso 1.'; return; }
       const si = quiere; A.e[0].ini = Date.now(); guarda(); C.repinta(); scrollTo(0, 0);
       if (si) conNube(async () => { await pon({ directo: true }); if (N.meta) N.meta.directo = true; C.repinta(); });
+      else comparteYa();
     }
     else if (a === 'acaba') { if (!A.e[0].ini) A.e[0].ini = Date.now(); A.e[0].fin = Date.now(); guarda(); C.repinta(); scrollTo(0, 0); }
     else if (a === 'reabre') { A.e[0].fin = null; guarda(); C.repinta(); scrollTo(0, 0); }
@@ -449,7 +498,7 @@ ${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc
     vigila(ctx, fn) { C = Object.assign(C || {}, ctx); if (Nube.lista()) { let todos = []; let hoy = [], marca = ''; const cuenta = () => [vivos.length, hoy.length].join();
       const mira = () => {
         const t = todos.map(deNube).filter(Boolean).sort((x, y) => y.ms - x.ms); vivos = t.filter(enVivo); hoy = t.filter(deHoy); marca = cuenta();
-        fn([...vivos, ...hoy.slice(0, 6)].map(x => ({ id: x.id, l: x.a.l, v: x.a.v, j: x.a.j, tl: td(x.a, 0), tv: td(x.a, 1), fin: finalizado(x), clima: x.a.e[0].cli ? CLIMAS[cual2(x.a.e[0].cli)][0] : '', nuevas: !finalizado(x) && vistos()[x.id] ? porVer(x.id, buenas(x.jugadas)).length : 0 })));
+        fn([...vivos, ...hoy.slice(0, 6)].map(x => ({ id: x.id, l: x.a.l, v: x.a.v, j: x.a.j, tl: td(x.a, 0), tv: td(x.a, 1), fin: finalizado(x), turno: enTurno(x.a.e[0].tur), clima: x.a.e[0].cli ? CLIMAS[cual2(x.a.e[0].cli)][0] : '', nuevas: !finalizado(x) && vistos()[x.id] ? porVer(x.id, buenas(x.jugadas)).length : 0 })));
         if (A && !N && vivos.some(y => id(y.a) === id(A)) && !$('#main .repaso a')) suave();
       };
       Nube.sigueRecientes(l => { todos = l; mira(); }); setInterval(() => { vivos = vivos.filter(enVivo); hoy = hoy.filter(deHoy); if (cuenta() !== marca) mira(); }, 60e3); } },

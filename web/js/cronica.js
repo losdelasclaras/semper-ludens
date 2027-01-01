@@ -104,6 +104,23 @@ const Cronica = (() => {
   const gran = s => s.replace(/^[^\p{L}\d«]*\p{L}/u, c => c.toUpperCase());
   const hash = s => { let h = 7; for (const c of s) h = Math.imul(h, 31) + c.charCodeAt(0) | 0; return Math.abs(h); };
 
+  // Jugadas sueltas que apunta quien rellena el acta. Una frase por suceso, no una lista.
+  const SUELTAS = {
+    esq: ['{J} quiso esquivar y esquivó a todos menos al suelo.', '{J} se fue al suelo esquivando, sin que nadie le tocara. Lo tengo apuntado como baja por iniciativa propia.'],
+    forz: ['{J} corrió una casilla más de las que tenía y la pagó con la cara.', 'A {J} le dijeron que no llegaba. No llegó, pero dejó una marca preciosa en el césped.'],
+    dob: ['Hubo un doble uno de los que se cuentan años después, bajando la voz.', 'Salió un doble uno y, durante un segundo, el estadio entero sintió pena. Luego se rio.'],
+    rec: ['{J} fue a recoger el balón y el balón tenía otros planes.', 'El balón estaba quieto en el suelo y {J}, aun así, perdió el duelo.'],
+    per: ['El balón rodó suelto un buen rato, sin dueño y sin prisa, como el único del campo con sentido común.', 'Se perdió un balón que ya estaba ganado, que es la forma cara de perderlo.'],
+    rob: ['{J} le quitó el balón a un rival que todavía lo anda buscando.', '{J} pidió el balón prestado con las dos manos y un codo.'],
+    pf: ['{J} lanzó un pase perfecto a un sitio donde no había nadie.', 'El pase de {J} lo habría atrapado cualquiera que estuviera en otro partido.'],
+    pub: ['{J} acabó entre el público, que lo recibió con los brazos abiertos y los puños cerrados.', 'A {J} lo echaron a la grada. La grada lo devolvió, pero no entero.'],
+    fal: ['{J} le pisó la cabeza a uno que ya estaba en el suelo, por si quedaba alguna duda.', '{J} hizo una falta tan fea que hubo aplausos.'],
+    exp: ['A {J} lo expulsaron, y salió saludando como quien se jubila.', 'El árbitro expulsó a {J}. Fue lo único que vio en toda la tarde.'],
+    arb: ['También se discutió con el árbitro, que escuchó con atención y no entendió nada.', 'Hubo palabras con el árbitro. Él puso el silbato y los demás, la imaginación.'],
+    sob: ['Circuló un sobre. El árbitro lo encontró muy convincente.', 'Alguien sobornó al árbitro, que dio las gracias y pidió recibo.'],
+    ko: ['{J} se echó una siesta en mitad del campo, patrocinada por un puño ajeno.', '{J} vio las estrellas, las contó y perdió la cuenta.'],
+    vue: ['{J} volvió de la inconsciencia y pidió jugar, lo que demuestra que no se había recuperado.', 'Cuando ya le repartían la ropa, {J} se levantó y volvió al campo.'],
+  };
   // a: acta; e: equipos; td: tantos; jugadas: en orden, si constan; turno: puesto del partido en el calendario, para que dos partidos
   // cercanos no usen las mismas frases; previos: resultados anteriores de cada equipo ('v', 'e', 'd'); version: para pedir otra.
   function escribe({ a, e, td, jugadas = [], version = 0, turno = hash(`${a.j}${a.l}${a.v}`), previos = [[], []] }) {
@@ -152,6 +169,11 @@ const Cronica = (() => {
         if (roto.length) aire.push(gran(di(LESION, { L: lista(roto.map(q => J(q) + (q.sec ? ` (${q.sec})` : ''))) })).replace('se va con', roto.length > 1 ? 'se van con' : 'se va con').replace('no volverá a ser quien era', roto.length > 1 ? 'no volverán a ser quienes eran' : 'no volverá a ser quien era').replace('En algún caso saldrá', roto.length > 1 ? 'En algún caso saldrán' : 'Igual hasta sale'));
       } else aire.push(di(SINGOLPES));
       p.push(aire.join(' '));
+
+      // De las jugadas sueltas, hasta tres distintas; primero las menos corrientes y nunca dos del mismo jugador.
+      const gustan = ['pub', 'exp', 'sob', 'dob', 'vue', 'rob', 'forz', 'fal', 'esq', 'rec', 'pf', 'ko', 'per', 'arb'], ots = [0, 1].flatMap(i => (a.e[i].ot || []).map(o => ({ ...o, i }))), vistas = new Set(), cuento = [];
+      for (const k of gustan) { const q = ots.find(o => o.k === k && !vistas.has(o.nom) && (o.nom || !SUELTAS[k][0].includes('{J}'))); if (q && cuento.length < 3) { if (q.nom) vistas.add(q.nom); cuento.push(gran(di(SUELTAS[k], { J: q.nom && J(q) }))); } }
+      if (cuento.length) p.push(cuento.join(' '));
 
       // Los muertos son el centro de la historia: cada uno con su vida en números, si estaba en la hoja.
       muertos.forEach((q, n) => {
