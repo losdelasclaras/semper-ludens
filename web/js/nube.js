@@ -63,6 +63,7 @@ const Nube = (() => {
     },
     async borra(id) { const { F, db } = await ya(); await yo(); return F.deleteDoc(F.doc(db, 'actas', id)); },
     async busca(campo, valor) { const { F, db } = await ya(); return (await plazo(F.getDocs(F.query(F.collection(db, 'actas'), F.where(campo, '==', valor), F.limit(150))))).docs.map(d => ({ id: d.id, ...d.data() })); },
-    sigueDirectos(fn) { ya().then(({ F, db }) => F.onSnapshot(F.query(F.collection(db, 'actas'), F.where('directo', '==', true), F.limit(20)), s => fn(s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => {})).catch(() => {}); },
+    // Lo que ha cambiado en el último día: partidos en directo y recién acabados.
+    sigueRecientes(fn) { ya().then(({ F, db }) => F.onSnapshot(F.query(F.collection(db, 'actas'), F.where('cambiada', '>', new Date(Date.now() - 24 * 3600e3)), F.limit(150)), s => fn(s.docs.map(d => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) }))), () => {})).catch(() => {}); },
   };
 })();

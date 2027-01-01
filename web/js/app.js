@@ -46,9 +46,10 @@ const abierta = () => jornadas().find(j => D.partidos.some(m => m.jornada === j 
 let vivos = [], vigila = false;
 const nuevas = x => `<b class="nuevas">${x.nuevas === 1 ? '1 jugada nueva' : `${+x.nuevas} jugadas nuevas`}</b>`;
 function marcador() {
-  if (vivos.length > 1) return `<div class="vivos"><b class="vivo">En directo: ${vivos.length} partidos</b>${vivos.map(x => `<a href="#directo/${esc(x.id)}">${logo(eq(x.l))}<span class="eq">${esc(eq(x.l).nombre)}</span><span class="num">${+x.tl} – ${+x.tv}</span><span class="eq">${esc(eq(x.v).nombre)}</span>${logo(eq(x.v), 1)}${x.nuevas ? `<small>${nuevas(x)}</small>` : ''}</a>`).join('')}<small>Pulsa el que quieras seguir</small></div>`;
+  const v = vivos.filter(x => !x.fin).length;
+  if (vivos.length > 1) return `<div class="vivos">${v ? `<b class="vivo">En directo: ${v === 1 ? '1 partido' : `${v} partidos`}</b>` : '<b class="fin">Partidos finalizados</b>'}${vivos.map(x => `<a href="#directo/${esc(x.id)}">${logo(eq(x.l))}<span class="eq">${esc(eq(x.l).nombre)}</span><span class="num">${+x.tl} – ${+x.tv}</span><span class="eq">${esc(eq(x.v).nombre)}</span>${logo(eq(x.v), 1)}${x.nuevas ? `<small>${nuevas(x)}</small>` : x.fin && v ? '<small>Finalizado</small>' : x.clima && !x.fin ? `<small>${esc(x.clima)}</small>` : ''}</a>`).join('')}<small>${v ? 'Pulsa el que quieras seguir' : 'Pulsa uno para ver el acta'}</small></div>`;
   if (vivos.length) { const x = vivos[0], lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
-    return `<a id="marcador" href="#directo/${esc(x.id)}">${lado(eq(x.l))}<div><b class="vivo">En directo</b><span class="num">${+x.tl} – ${+x.tv}</span><small>${x.nuevas ? nuevas(x) : 'Pulsa para seguirlo'}</small></div>${lado(eq(x.v), 1)}</a>`; }
+    return `<a id="marcador" href="#directo/${esc(x.id)}">${lado(eq(x.l))}<div>${x.fin ? '<b class="fin">Finalizado</b>' : '<b class="vivo">En directo</b>'}<span class="num">${+x.tl} – ${+x.tv}</span><small>${x.nuevas ? nuevas(x) : x.fin ? 'Pulsa para ver el acta' : 'Pulsa para seguirlo'}</small>${x.clima && !x.fin ? `<small>${esc(x.clima)}</small>` : ''}</div>${lado(eq(x.v), 1)}</a>`; }
   const ult = D.partidos.filter(m => m.jugado), m = ult[ult.length - 1] || D.partidos[0];
   if (!m) return '';
   const L = eq(m.local), V = eq(m.visitante), lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
