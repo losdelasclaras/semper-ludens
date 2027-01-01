@@ -230,4 +230,20 @@ if quien=='ev_m':
     for s_ in(-1,1): tubo([(s_*.86,0,2.2),(s_*1.35,0,2.35),(s_*1.5,0,1.9),(s_*1.05,0,1.5),(s_*.55,0,1.42)],.075,ORO,P,[1,1,1,1,.8])
     pt=[((1 if k%2==0 else .42)*math.sin(math.pi*k/5),(1 if k%2==0 else .42)*math.cos(math.pi*k/5)) for k in range(10)];e=malla('es',[(x,-.0,z) for x,z in pt]+[(0,-.24,0),(0,.24,0)],[(k,(k+1)%10,10) for k in range(10)]+[((k+1)%10,k,11) for k in range(10)],ORO,False);e.location=(0,0,3.15);e.scale=(.85,)*3;e.rotation_euler=(0,0,.18)
     chispas((0,.3,1.6),260,3.4,(1,.7,.2),30);luz((-3,3.5,5),(0,0,1.8),1100,1.5,(1,.75,.45));luz((4,3,4),(0,0,1.8),1000,1.5,(.7,.82,1));luz((-1,-6,5),(0,0,1.8),620,2.5,(1,.94,.85));camara((0,-9.2,1.5),(0,0,1.75),44,(0,-.6,2),2.4,900,900)
+if quien=='fama':
+    # sala de trofeos: casco de oro en su pedestal, entre dos copas, con cortina roja al fondo
+    cielo((.09,.03,.02),.45);TELA=mat('tela',(.2,.008,.014),.8,0,.1,6);N=240
+    malla('cortina',[(-14+28*i/N,5+.28*math.sin(i*1.05)+.1*math.sin(i*.37),z) for z in(-1,9) for i in range(N+1)],[(i,i+1,i+N+2,i+N+1) for i in range(N)],TELA)
+    bpy.ops.mesh.primitive_plane_add(size=300,location=(0,0,-.5));bpy.context.object.data.materials.append(mat('s',(.035,.016,.012),.28,0,.1,2,(.06,.02,.016)))
+    def peana(x,y,r,h):
+        bpy.ops.mesh.primitive_cylinder_add(radius=r,depth=h,vertices=96,location=(x,y,h/2-.5));q=bpy.context.object;q.data.materials.append(NEGRO);q.modifiers.new('b','BEVEL').width=.05
+        torno('aro',[(r+.005,0),(r+.03,.03),(r+.005,.06)],ORO,96).location=(x,y,h-.72)
+    cop=[(.75,0),(.78,.08),(.72,.16),(.5,.22),(.42,.34),(.24,.5),(.17,.8),(.26,.92),(.17,1.04),(.2,1.18),(.45,1.32),(.72,1.6),(.86,1.98),(.92,2.36),(.98,2.42),(.93,2.45),(.86,2.38),(.75,1.98),(.5,1.55),(.001,1.42)]
+    for x,m in((-2.5,ACERO),(2.5,mat('bronce',(.62,.26,.1),.3,1,.08,9))):
+        peana(x,.9,.85,.9);P=vacio((x,.9,.4),(0,0,.3),.72);torno('copa',cop,m,96).parent=P
+        for s_ in(-1,1): tubo([(s_*.86,0,2.2),(s_*1.35,0,2.35),(s_*1.5,0,1.9),(s_*1.05,0,1.5),(s_*.55,0,1.42)],.075,m,P,[1,1,1,1,.8])
+    peana(0,0,1.05,1.3);casco((0,0,1.72),(0,0,math.radians(-26)),ORO,1)
+    chispas((0,.6,1.6),110,3.4,(1,.7,.25),14,(.008,.02))
+    luz((0,1.5,7),(0,0,1.6),900,1,(1,.8,.5));luz((-4.5,2.5,4.5),(0,0,1.5),900,1.3,(1,.7,.42));luz((4.5,2.5,4.5),(0,0,1.5),900,1.3,(1,.8,.6));luz((-2,-6,4.5),(0,0,1.5),520,2.5,(1,.94,.85));luz((0,2,7),(0,5,3),700,3,(1,.5,.35))
+    camara((0,-9.6,2.0),(0,0,1.75),44,(0,-1,1.7),2.4,1200,800)
 S.render.image_settings.file_format='PNG';S.render.filepath=f'/tmp/3d/{quien}.png';bpy.ops.render.render(write_still=True)
