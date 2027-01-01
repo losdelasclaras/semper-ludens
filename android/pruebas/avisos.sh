@@ -30,6 +30,7 @@ if [ "$1" = archivos ]; then
 # El PDF sale a compartir y el botón de una foto abre la galería.
 for i in 1 2 3 4; do adb shell input swipe 500 1900 500 300 150; done; sleep 2; foto 7-abajo
 toca 'Enviar por WhatsApp en PDF'; sleep 9; foto 8-comparte
+adb logcat -d | grep -iE 'chromium|AndroidRuntime|semperludens' | cut -c1-300 | tail -25; adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity'
 adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qiE 'chooser|resolver' && ok "el PDF se puede enviar" || mal "no sale el menú de compartir"
 adb shell input keyevent 4; sleep 2; toca 'Guardar en PDF'; sleep 7; foto 9-guarda
 adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qi 'documentsui' && ok "el PDF se puede guardar" || mal "no deja guardar el PDF"
