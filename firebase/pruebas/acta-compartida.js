@@ -17,7 +17,7 @@ await r.click('[role=tab]:nth-child(2)');await tocar(r,1,td);await W(900);consol
 await Promise.all([tocar(a,2,async p=>{await td(p);await p.selectOption('[data-h=hc]','15')}),tocar(r,2,async p=>{await p.selectOption('[data-h=hr]','15');await p.fill('[data-h=sec]','Muerto')})]);await W(1200);
 console.log('simultaneo: ana',await num(a),'bea',await num(r),'ver',await num(v),await v.locator('.jugadas li').count(),'jugadas');
 // corregir
-await tocar(a,2,p=>p.click('[data-a=menos][data-k=t]'));await W(1000);console.log('corregido:',await num(v),await v.locator('.jugadas li').count(),'jugadas');
+await tocar(a,2,p=>p.click('[data-a=menosYa][data-k=t]'));await W(1000);console.log('corregido:',await num(v),await v.locator('.jugadas li').count(),'jugadas');
 // escribiendo mientras llega algo
 await r.fill('#masNom','Hola');await r.focus('#masNom');await tocar(a,3,td);await W(900);await r.keyboard.type(' que tal');await W(900);console.log('foco:',await r.inputValue('#masNom'),await num(r));await r.evaluate(()=>document.activeElement.blur());await W(600);console.log('tras blur',await num(r));
 // sin red

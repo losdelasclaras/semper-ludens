@@ -200,3 +200,4 @@ body:not(.con-fotos) .cambia{pointer-events:none}body:not(.con-fotos) .cambia i{
 @media(prefers-reduced-motion:reduce){.pres *,#canto.p-cli::before{animation:none!important}}
 .volver{display:block;text-align:center;background:var(--rojob);color:#fff;font-weight:700;font-size:18px;line-height:1.25;text-decoration:none;border-radius:12px;padding:12px 16px;margin:10px auto 0;max-width:560px;position:relative}.volver small{display:block;font-weight:400;font-size:14px}
 #main a.pri.bot{color:#fff}
+.paso small{display:flex;align-items:center;gap:4px;font-weight:400;font-size:14px;color:var(--sua)}.paso small button{min-height:36px;background:none;font-size:14px;padding:0 8px}.paso .suma{color:var(--rojo)}.paso button:disabled{opacity:.35;cursor:default}

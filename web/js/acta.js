@@ -316,7 +316,9 @@ ${[['Adquisiciones', 1], ['Incentivos', 0]].map(([t, f]) => [t, compras(a, i, f)
 
   function ventana() {
     const d = $('#ventana'), p = ficha(quien.n, quien.nom), { esc } = C;
-    const paso = (k, t) => `<div class="paso"><span>${t}</span><button data-a="menos" data-k="${k}" aria-label="Quitar ${t}">−</button><b class="num">${p[k]}</b><button data-a="mas1" data-k="${k}" aria-label="Sumar ${t}">+</button></div>`;
+    // El contador es lo que se añade ahora; lo apuntado antes se dice aparte, para que no parezca que lo nuevo ya está puesto.
+    const era = quien.era ||= { t: p.t, p: p.p, i: p.i };
+    const paso = (k, t) => { const ya = Math.min(era[k], p[k]), mas = p[k] - ya; return `<div class="paso"><span>${t}${ya ? `<small>Ya lleva ${ya} <button class="pel" data-a="menosYa" data-k="${k}" aria-label="Quitar uno ya apuntado: ${t}">Quitar uno</button></small>` : ''}</span><button data-a="menos" data-k="${k}" aria-label="Quitar ${t}"${mas ? '' : ' disabled'}>−</button><b class="num${mas ? ' suma' : ''}">${mas ? `+${mas}` : 0}</b><button data-a="mas1" data-k="${k}" aria-label="Sumar ${t}">+</button></div>`; };
     const her = (k, t) => `<label>${t}<select data-h="${k}"><option value="">Añadir (resultado del 1D16)</option>${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">${i + 1}: ${GRAV(i + 1)}</option>`).join('')}</select></label>${p[k].length ? `<p class="marcas">${p[k].map((h, i) => `<button data-a="quita" data-k="${k}" data-i="${i}" aria-label="Quitar ${GRAV(h)}, ${h}">${h}: ${GRAV(h)} ✕</button>`).join('')}</p>` : ''}`;
     vista = 'jugador'; const pt = puntos({ hoja: C.eq(lado ? A.v : A.l).jugadores.find(j => j.num === p.n && j.nombre === p.nom), p }, lado);
     d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3>${marcaPE(pt)}<button class="pri" data-a="cierra">Listo</button></div>${pt?.n > 0 && !p.sub ? '<p><b class="sube">Subida pendiente</b> Se tira al finalizar el partido.</p>' : ''}${fase(A) === 1 ? `<div>${turno()}</div>` : ''}${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
@@ -555,7 +557,11 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     else if (a === 'dadoS') { const p = ficha(b.dataset.n, b.dataset.nom, 0, +b.dataset.e), k = +b.dataset.k; for (let x = 0; x < k; x++) p.r[x] ||= 0; p.r[k] = dado(6) * 10 + dado(6); guarda(); C.repinta(); }
     else if (a === 'jugador') { quien = { n: b.dataset.n, nom: b.dataset.nom }; ventana(); }
     else if (a === 'mas') { const nom = $('#masNom').value.trim(), n = $('#masN').value.trim(); if (!nom) return $('#masNom').focus(); quien = { n: n || '*', nom, x: 1 }; ficha(quien.n, nom, 1).x = 1; guarda(); ventana(); }
-    else if (p && (a === 'mas1' || a === 'menos')) { const k = b.dataset.k; p[k] = Math.max(0, Math.min(99, p[k] + (a === 'menos' ? -1 : 1))); guarda(); ventana(); $(`#ventana [data-a=${a}][data-k=${k}]`).focus(); }
+    else if (p && ['mas1', 'menos', 'menosYa'].includes(a)) {
+      const k = b.dataset.k; if (a === 'menosYa') quien.era[k] = Math.max(0, Math.min(quien.era[k], p[k]) - 1);
+      p[k] = Math.max(0, Math.min(99, p[k] + (a === 'mas1' ? 1 : -1))); guarda(); ventana();
+      ($(`#ventana [data-a=${a}][data-k=${k}]:enabled`) || $(`#ventana [data-a=mas1][data-k=${k}]`)).focus();
+    }
     else if (p && a === 'quita') { p[b.dataset.k].splice(+b.dataset.i, 1); guarda(); ventana(); }
     else if (p && a === 'fuera') { A.e[lado].js = A.e[lado].js.filter(q => q !== p); $('#ventana').close(); }
     else if (a === 'cierra') $('#ventana').close();
