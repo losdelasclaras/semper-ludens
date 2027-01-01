@@ -107,7 +107,8 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
   }
   const deNube = d => { const a = limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: Array.isArray(d.jugadas) ? d.jugadas : [], ms: d.cambiada?.toMillis?.() || 0 }; };
   // Un directo que lleva dos horas sin moverse se da por olvidado y deja de anunciarse; si alguien apunta algo, vuelve.
-  const reciente = x => x && Date.now() - x.ms < 2 * 3600e3;
+  // Si además no tiene ni una jugada, a los diez minutos: casi siempre es que alguien pulsó sin querer.
+  const reciente = x => x && Date.now() - x.ms < (x.jugadas.length ? 120 : 10) * 60e3;
   async function enNube() {
     let h; const { esc, eq, logo } = C;
     try {
@@ -128,12 +129,13 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
     } else {
       const eqq = i => { const s = A.e[i], e = eq(i ? A.v : A.l); return `<section><h3>${esc(e.nombre)}</h3><div class="campos">${NUMS.map(([k, t]) => `<label>${t}<input type="number" inputmode="numeric" data-c="${i}.${k}" value="${s[k] ?? ''}"${k === 'tf' ? ` placeholder="${final(s) ?? ''}"` : ''}></label>`).join('')}</div>${TXT.map(([k, t]) => `<label class="largo">${t}<textarea rows="2" maxlength="600" data-c="${i}.${k}">${esc(s[k])}</textarea></label>`).join('')}</section>`; };
       c = `<div class="campos"><label>Entrada de público (miles)<input type="number" inputmode="numeric" data-c="ent" value="${A.ent ?? ''}"></label><label>¿Alguien concedió?<select data-c="conc"><option value="0">No</option>${[1, 2].map(n => `<option value="${n}"${A.conc === n ? ' selected' : ''}>Concede ${esc(eq(n === 1 ? A.l : A.v).nombre)}</option>`).join('')}</select></label></div><div class="divs">${eqq(0)}${eqq(1)}</div><div id="repaso">${repaso()}</div>
-${N?.meta?.estado === 'enviada' ? '<div class="enviada"><b>Acta enviada</b><p>El organizador la tiene en «Crear acta», apartado «Actas enviadas». Si corriges algo, a él también le cambia.</p></div>' : ''}<p class="fila">${N?.meta?.estado === 'enviada' ? '<button class="pri" data-a="avisaorg">Avisar por WhatsApp</button>' : '<button class="pri" data-a="enviar">Enviar el acta</button>'}<button class="sec" data-a="cronica">Escribir la crónica</button><button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p><p class="fila"><button class="pel" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez para borrarla' : 'Borrar esta acta'}</button></p>`;
+${N?.meta?.estado === 'enviada' ? '<div class="enviada"><b>Acta enviada</b><p>El organizador la tiene en «Crear acta», apartado «Actas enviadas». Si corriges algo, a él también le cambia.</p></div>' : ''}<p class="fila">${N?.meta?.estado === 'enviada' ? '<button class="pri" data-a="avisaorg">Avisar por WhatsApp</button>' : '<button class="pri" data-a="enviar">Enviar el acta</button>'}<button class="sec" data-a="cronica">Escribir la crónica</button><button class="sec" data-a="copiar">Copiar enlace</button><button class="sec" data-a="ver">Ver el acta completa</button></p><p class="aviso" id="dicho" role="status"></p>`;
     }
     const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${N ? `<p>${m?.directo ? '<b class="vivo">En directo</b> ' : ''}Acta compartida: lo que apunte cualquiera de los dos se ve al momento.</p>` : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="${m?.directo ? 'sec' : 'pri'}" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
+    const vacia = !A.conc && A.e.every(s => !s.js.some(q => !vacio(q))), anula = `<button class="${seguro ? 'pri' : vacia ? 'sec' : 'pel'}" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez' : 'Anular esta acta'}</button><span class="aviso" id="dichoB" role="status"></span>`;
     // El mismo partido ya se está retransmitiendo desde otro sitio: se avisa para no empezar una segunda acta sin querer.
     const otra = !N && vivos.find(y => id(y.a) === id(A)), aviso = otra ? `<div class="repaso"><b>Este partido ya se está retransmitiendo</b><p>Esa acta se abrió en otro móvil, en el ordenador o en otro navegador, y solo se puede cambiar o cerrar desde allí. Lo que apuntes aquí irá en un acta distinta.</p><p><a href="#directo/${esc(otra.id)}">Ver el directo</a></p></div>` : '';
-    return `${cartel(A)}${aviso}${nube}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}`;
+    return `${cartel(A)}${aviso}${vacia ? `<p class="fila">${anula}</p><p class="nota">¿La has abierto sin querer? Anúlala y no queda rastro.</p>` : ''}${nube}<div class="tabs" role="tablist">${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}${tab(2, 'Cierre y enviar')}</div>${c}${vacia ? '' : `<p class="fila anula">${anula}</p>`}`;
   }
   function repaso() {
     const f = [], n = i => C.eq(i ? A.v : A.l).nombre;
@@ -276,12 +278,12 @@ ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" max
 
   // Primero se borra de la base de datos: si eso falla, el acta se queda aquí, porque este dispositivo es el único que puede cerrarla.
   async function borra() {
-    const k = id(A), x = N;
+    const k = id(A), x = N, di = t => { const q = $('#dichoB'); if (q) q.textContent = t; };
     if (x) {
-      di('Borrando…');
+      di('Anulando…');
       const plazo = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Error('sin conexión')), 12000))]);
       try { if (x.mia) await plazo(Nube.borra(x.id)); }
-      catch (e) { console.warn('nube', e); C.repinta(); return di('No se ha podido borrar: no hay conexión con la base de datos. El acta sigue aquí; vuelve a intentarlo.'); }
+      catch (e) { console.warn('nube', e); C.repinta(); return di('No se ha podido anular: no hay conexión con la base de datos. El acta sigue aquí; vuelve a intentarlo.'); }
       x.fin(); if (N === x) N = null; ata(k, null);
     }
     localStorage.removeItem(caja(k)); A = null; location.hash = 'acta';
