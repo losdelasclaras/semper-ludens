@@ -163,3 +163,18 @@ summary small{display:block;font:400 14px/1.3 Saira,sans-serif;color:var(--sua)}
 .turno{display:flex;align-items:center;gap:6px}.turno button{background:var(--sup);font-size:26px;line-height:1;min-width:50px;min-height:50px;padding:0}.turno p{min-width:84px;text-align:center}.turno b{display:block;font:800 25px/1 "Saira Extra Condensed","Arial Narrow",sans-serif}.turno small{display:block;font-size:13px;color:var(--sua);line-height:1.3}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}.tiles button{padding:0;text-align:left;background:var(--sup);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;height:100%}.tiles i{display:block;width:100%;aspect-ratio:1;background:50%/cover #120d10}.tiles span{padding:7px 9px 10px;font-weight:600;font-size:14px;line-height:1.2}
 .sueltas{margin:24px 0}.sueltas ul{list-style:none;margin:6px 0 0;padding:0}.sueltas li{display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--lin);font-weight:600;line-height:1.25}.sueltas i{width:48px;height:48px;border-radius:8px;background:50%/cover #120d10;flex:none}.sueltas span{flex:1}.sueltas small{display:block;font-weight:400;font-size:14px;color:var(--sua)}#ventana h4{margin:6px 0 0}
+
+/* Puntos de estrella, fichajes e incentivos */
+.pts{margin-left:auto;text-align:right;flex:none;line-height:1}.pts .num{font-size:26px;display:inline!important}.pts .mas{color:var(--rojo);margin-left:5px}.pts small{display:block;font-size:12px}.tit .pts{margin-left:auto}.tit h3{flex:1}
+.sube{display:inline-block!important;background:#a5d610;color:#17210a;border-radius:6px;padding:3px 9px;font-size:14px;margin-top:6px}
+.compras{margin:16px 0 22px}.compras h4{margin:0 0 4px;font:800 21px/1.1 "Saira Extra Condensed","Arial Narrow",sans-serif}.compras ul{list-style:none;margin:0;padding:0}.compras li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--lin);font-weight:600}.compras li small,.paso small{display:block;font-weight:400;font-size:13px;line-height:1.3;color:var(--sua)}.compras .nota{margin:8px 0 10px}
+
+/* El clima se ve: nieva, llueve o abrasa dentro de la franja */
+.clima{position:relative;overflow:hidden;isolation:isolate;min-height:78px}.clima svg{width:58px}.clima::before{content:"";position:absolute;inset:0;z-index:-1}
+.c4::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='80' fill='%23fff'%3E%3Ccircle cx='10' cy='12' r='2.6'/%3E%3Ccircle cx='48' cy='30' r='1.8'/%3E%3Ccircle cx='76' cy='8' r='2.2'/%3E%3Ccircle cx='28' cy='56' r='2.2'/%3E%3Ccircle cx='66' cy='64' r='2.8'/%3E%3C/svg%3E");opacity:.75;animation:nieva 3.5s linear infinite}
+.c3::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='70' height='60' stroke='%2395c9ff' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M14 4l-4 14M40 22l-4 14M62 2l-4 14M24 40l-4 14M56 42l-4 14'/%3E%3C/svg%3E");opacity:.65;animation:llueve2 .55s linear infinite}
+.c0::before{background:radial-gradient(circle at 42px 50%,#ffb13b 0,#ff6a1a99 70px,#0000 190px);animation:arde 1.6s ease-in-out infinite alternate}
+.c1::before{background:radial-gradient(circle at 42px 50%,#fff3b0cc 0,#ffd84d66 60px,#0000 200px);animation:arde 3s ease-in-out infinite alternate}.c1 svg,.c0+.c1 svg{animation:gira 24s linear infinite}
+@keyframes nieva{to{background-position:-90px 80px}}@keyframes llueve2{to{background-position:-70px 60px}}@keyframes arde{from{opacity:.55}to{opacity:1}}@keyframes gira{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){.clima::before,.clima svg{animation:none!important}}
+.clima button{max-width:92px;line-height:1.15}

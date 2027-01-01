@@ -8,7 +8,7 @@ const Acta = (() => {
   // Fases: 0 antes de iniciar, 1 en juego, 2 finalizado (se cierra el acta). Clima, inicio y final son del partido, pero viajan
   // en el lado local (e[0].cli, .ini, .fin): las reglas de la base de datos no admiten campos nuevos fuera de los dos equipos.
   // Dados guardados por equipo: dp público (2D6), dt tesorería (1D6), df Fan Factor (3D6 o 2D6).
-  const DADOS = [['cli', 2, 12], ['ini', 0, 9e15], ['fin', 0, 9e15], ['dp', 2, 12], ['dt', 1, 6], ['df', 2, 18], ['tur', 11, 44]];
+  const DADOS = [['cli', 2, 12], ['ini', 0, 9e15], ['fin', 0, 9e15], ['dp', 2, 12], ['dt', 1, 6], ['df', 2, 18], ['tur', 11, 44], ['vcc', 0, 999], ...[...TECNICO, ...INCENTIVOS].map(x => [x[0], 0, x[2]])];
   const CLIMAS = [['Calor sofocante', '1D3 jugadores al azar de cada equipo no vuelven tras cada entrada.'], ['Muy soleado', '−1 a todos los pases.'], ['Buen tiempo', 'Sin efecto.'], ['Lluvia', '−1 a atrapar, interceptar o recoger el balón del suelo.'], ['Ventisca', 'Solo pases rápidos y cortos. Forzar una casilla falla con 1-2.']];
   // Jugadas sueltas: no cuentan para el acta oficial, pero salen en el directo y en la crónica. Van en e[i].ot, no en «jugadas»,
   // porque la app de Android (versión 4) lee esa lista y no las conoce. s: también puede ser del equipo, sin jugador.
@@ -41,7 +41,7 @@ const Acta = (() => {
   function limpia(o) {
     if (!o || !C.eq(o.l) || !C.eq(o.v) || o.l === o.v) return null;
     const eq = s => { const r = { js: (Array.isArray(s?.js) ? s.js : []).slice(0, 40).map(p => ({ n: txt(p?.n, 4), nom: txt(p?.nom, 60), p: entre(p?.p, 0, 99) || 0, i: entre(p?.i, 0, 99) || 0, t: entre(p?.t, 0, 99) || 0, m: p?.m ? 1 : 0,
-      hc: lista(p?.hc), hr: lista(p?.hr), k: (Array.isArray(p?.k) ? p.k : []).slice(0, 40).map(x => entre(x, 1, 9)).filter(Boolean), sec: txt(p?.sec, 80), sub: txt(p?.sub, 120), r: (Array.isArray(p?.r) ? p.r : []).slice(0, 6).map(x => entre(x, 0, 66) || 0), x: p?.x ? 1 : 0 })) };
+      hc: lista(p?.hc), hr: lista(p?.hr), k: (Array.isArray(p?.k) ? p.k : []).slice(0, 40).map(x => entre(x, 1, 9)).filter(Boolean), sec: txt(p?.sec, 80), sub: txt(p?.sub, 120), r: (Array.isArray(p?.r) ? p.r : []).slice(0, 6).map(x => entre(x, 0, 66) || 0), x: entre(p?.x === true ? 1 : p?.x, 0, 4) || 0, pos: txt(p?.pos, 40), cos: entre(p?.cos, 0, 999) || 0 })) };
       for (const [k] of NUMS) r[k] = entre(s?.[k], k === 'fama' ? -9 : 0, 99999);
       for (const [k] of TXT) r[k] = txt(s?.[k], 600);
       for (const [k, a, b] of DADOS) r[k] = entre(s?.[k], a, b);
@@ -91,15 +91,28 @@ const Acta = (() => {
   const suma = (s, k) => s.js.reduce((n, p) => n + (Array.isArray(p[k]) ? p[k].length : p[k]), 0);
   const td = (a, i) => a.conc ? (a.conc - 1 === i ? 0 : 2) : suma(a.e[i], 't');
   const calav = p => p.k.reduce((a, b) => a + b, 0);
-  const final = s => s.tf ?? (s.ti !== null && s.rec !== null ? s.ti + s.rec : null);
-  const vacia = a => !a.conc && a.e.every(s => s.js.every(vacio) && !s.ot.length);
+  // Extras de la plantilla: 1 independiente, 2 fichaje, 3 mercenario, 4 estrella.
+  const mil = n => n ? (n * 1000).toLocaleString('es-ES') : '0';
+  const TIPOS = ['', 'Independiente', 'Fichaje', 'Mercenario', 'Jugador estrella'];
+  const raza = (a, i) => RAZAS[C.eq(i ? a.v : a.l).raza] || { rr: 60, pos: [], est: [] };
+  const precio = (a, i, k) => k === 'crr' ? 2 * raza(a, i).rr : k === 'vso' && raza(a, i).sob || [...TECNICO, ...INCENTIVOS].find(x => x[0] === k)[3];
+  // Cuentas previas al partido (reglamento, página 41): fichajes, diferencia de valoración, incentivos y plegarias.
+  function cuentas(a) {
+    const de = (i, f) => a.e[i].js.filter(p => f(p.x)).reduce((n, p) => n + p.cos, 0), lista = (i, l) => l.reduce((n, [k]) => n + (a.e[i][k] || 0) * precio(a, i, k), 0);
+    const t = [0, 1].map(i => { const fijo = de(i, x => x === 2) + lista(i, TECNICO), inc = de(i, x => x > 2) + lista(i, INCENTIVOS) + (a.e[i].vcc || 0); return { fijo, inc, v: (a.e[i].val || 0) + fijo - (a.e[i].crr || 0) * raza(a, i).rr }; });
+    return t.map((x, i) => { const o = t[1 - i], ayuda = Math.max(0, o.v - x.v), gasto = x.fijo + Math.max(0, x.inc - ayuda); return { ...x, ayuda, gasto, plegarias: Math.max(0, Math.floor((o.v + o.inc - x.v - x.inc) / 50)), pasa: a.e[i].ti !== null && gasto > a.e[i].ti }; });
+  }
+  const final = (s, a = A) => s.tf ?? (s.ti !== null && s.rec !== null ? Math.max(0, s.ti - cuentas(a)[a.e.indexOf(s)].gasto) + s.rec : null);
+  const compras = (a, i, fijo) => [...a.e[i].js.filter(p => fijo ? p.x === 2 : p.x > 2).map(p => `${p.nom}${p.x === 4 ? '' : ` (${p.x === 3 ? 'mercenario, ' : ''}${p.pos})`}, ${p.cos}K`), ...(fijo ? TECNICO : INCENTIVOS).filter(([k]) => a.e[i][k]).map(([k, t]) => `${a.e[i][k] > 1 ? `${a.e[i][k]} × ` : ''}${t}, ${a.e[i][k] * precio(a, i, k)}K`), ...(!fijo && a.e[i].vcc ? [`Cartas especiales, ${a.e[i].vcc}K`] : [])];
+  const vacia = a => !a.conc && a.e.every(s => s.js.every(p => !partes(p).length && p.x !== 1) && !s.ot.length);
   const fase = a => a.e[0].fin || a === A && N?.meta?.estado === 'enviada' ? 2 : a.e[0].ini || a === A && N || !vacia(a) ? 1 : 0;
   const gano = (a, i) => Math.sign(td(a, i) - td(a, 1 - i));
   // Lo que sale de los dados, según el reglamento de la liga (páginas 42 a 45). Si no hay dado apuntado, no toca lo escrito a mano.
   function calcula() {
     const e = A.e;
     if (e[0].dp && e[1].dp) { const h = e.map(s => s.dp + (s.ffi || 0)); A.ent = h[0] + h[1]; e.forEach((s, i) => { const o = h[1 - i]; s.fama = h[i] > 2 * o ? 2 : h[i] > o ? 1 : 0; }); }
-    const gana = i => e[i].dt ? (e[i].dt + (e[i].fama || 0) + (gano(A, i) >= 0 ? 1 : 0) + (A.j ? 0 : 1)) * 10 : 0;
+    e.forEach(s => { if (s.vta && e[0].fin) s.dt = 6; });
+    const gana = i => e[i].dt ? (e[i].dt + (e[i].vpa || 0) + (e[i].fama || 0) + (gano(A, i) >= 0 ? 1 : 0) + (A.j ? 0 : 1)) * 10 : 0;
     if (!A.conc) e.forEach((s, i) => { if (s.dt) s.rec = gana(i); });
     else if (e[0].dt || e[1].dt) { e[A.conc - 1].rec = 0; e[2 - A.conc].rec = gana(0) + gana(1); }   // quien concede cede sus ganancias
     e.forEach((s, i) => { if (s.df && s.ffi !== null) { const g = gano(A, i), d = Math.sign(s.df - s.ffi); s.ff = Math.max(0, s.ffi + (g > 0 ? Math.max(0, d) : g ? Math.min(0, d) : d)); } });
@@ -111,9 +124,9 @@ const Acta = (() => {
   function gente(i) {
     const e = C.eq(i ? A.v : A.l), js = A.e[i].js;
     const hoja = e.jugadores.filter(j => /^\d+$/.test(j.num)).map(j => ({ hoja: j, p: js.find(p => p.n === j.num && p.nom === j.nombre) || { n: j.num, nom: j.nombre } }));
-    return [...hoja, ...js.filter(p => !hoja.some(h => h.p === p)).map(p => ({ p }))];
+    return [...hoja, ...js.filter(p => !hoja.some(h => h.p === p)).sort((x, y) => (+x.n || 99) - (+y.n || 99) || (x.nom < y.nom ? -1 : 1)).map(p => ({ p }))];
   }
-  const ficha = (n, nom, x = quien?.x, i = lado) => { const js = A.e[i].js; let p = js.find(q => q.n === n && q.nom === nom); if (!p) js.push(p = { n, nom, p: 0, i: 0, t: 0, m: 0, hc: [], hr: [], k: [], sec: '', sub: '', r: [], x: x ? 1 : 0 }); return p; };
+  const ficha = (n, nom, x = quien?.x, i = lado) => { const js = A.e[i].js; let p = js.find(q => q.n === n && q.nom === nom); if (!p) js.push(p = { n, nom, p: 0, i: 0, t: 0, m: 0, hc: [], hr: [], k: [], sec: '', sub: '', r: [], x: x ? 1 : 0, pos: '', cos: 0 }); return p; };
 
   async function empaqueta(a) {
     const b = new TextEncoder().encode(JSON.stringify(a, (k, v) => v === null || v === '' || v === 0 && k !== 'j' || Array.isArray(v) && !v.length ? undefined : v));
@@ -168,18 +181,45 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
   const llave = (n, nom) => `${n}|${nom}`;
   const opciones = (a, b, v, t = n => n) => `<option value="">Elige</option>` + Array.from({ length: b - a + 1 }, (_, i) => `<option value="${a + i}"${v === a + i ? ' selected' : ''}>${t(a + i)}</option>`).join('');
   const climaDado = () => `<div class="tira"><button class="pri" data-a="dadoC">Tirar 2D6</button><label>O apunta vuestra tirada<select data-t="cli">${opciones(2, 12, A.e[0].cli, n => `${n}: ${CLIMAS[cual2(n)][0]}`)}</select></label></div>`;
+  const TITULO = { f: 'Fichar un jugador', m: 'Contratar un mercenario', e: 'Contratar una estrella', t: 'Equipo técnico', v: 'Incentivos' };
+  let tienda = null;   // { i: equipo, q: apartado }
+  function resumenCompras(i) {
+    const { esc, eq } = C, c = cuentas(A)[i], s = A.e[i], ex = s.js.filter(p => p.x > 1), l = [...TECNICO, ...INCENTIVOS].filter(([k]) => s[k]);
+    return `<div class="compras"><h4>${esc(eq(i ? A.v : A.l).nombre)}</h4><ul>${ex.map(p => `<li><span>${esc(p.nom)}<small>${esc([TIPOS[p.x], p.pos, `${mil(p.cos)}`].filter(Boolean).join('. '))}</small></span><button class="pel" data-a="fuera2" data-e="${i}" data-n="${esc(p.n)}" data-nom="${esc(p.nom)}">Quitar</button></li>`).join('')}${l.map(([k, t]) => `<li><span>${s[k] > 1 ? `${s[k]} × ` : ''}${t}<small>${mil(s[k] * precio(A, i, k))}</small></span></li>`).join('')}${s.vcc ? `<li><span>Cartas especiales<small>${mil(s.vcc)}</small></span></li>` : ''}</ul>
+<p class="nota">${[`Valoración ${mil(c.v)}`, c.ayuda && `tiene ${mil(c.ayuda)} gratis para incentivos por la diferencia`, c.gasto && `gasta ${mil(c.gasto)} de su tesoro`, c.plegarias && `${c.plegarias === 1 ? '1 tirada' : `${c.plegarias} tiradas`} en Plegarias a Nuffle`].filter(Boolean).join(', ')}.</p>${c.pasa ? `<p class="sale">Se pasa: solo tiene ${mil(s.ti)} en el tesoro.</p>` : ''}<button class="sec" data-a="compra" data-e="${i}">Añadir fichaje o incentivo</button></div>`;
+  }
+  function compra() {
+    const { esc, eq } = C, { i, q } = tienda, d = $('#ventana'), R = raza(A, i), s = A.e[i], op = (l, mas = 0) => l.map(([t, c], n) => `<option value="${n}">${esc(t)}: ${mil(c + mas)}</option>`).join('');
+    const libre = [...Array(16)].map((_, n) => String(n + 1)).find(n => !gente(i).some(x => x.p.n === n)) || '';
+    const filas = l => l.map(([k, t, max, , nota]) => `<div class="paso"><span>${t}<small>${mil(precio(A, i, k))}${nota ? `. ${nota}` : ''}</small></span><button data-a="cuanto" data-k="${k}" data-d="-1" aria-label="Quitar ${t}">−</button><b class="num">${s[k] || 0}</b><button data-a="cuanto" data-k="${k}" data-d="1" aria-label="Añadir ${t}">+</button></div>`).join('');
+    const c = cuentas(A)[i], ya = s.js.filter(p => p.x > 1);
+    d.innerHTML = `<div class="tit"><h3>${q ? TITULO[q] : esc(eq(i ? A.v : A.l).nombre)}</h3><button class="sec" data-a="${q ? 'compra' : 'cierra'}" data-e="${i}">${q ? 'Atrás' : 'Listo'}</button></div>${!q ? Object.entries(TITULO).map(([k, t]) => `<button class="sec grande" data-a="tienda" data-q="${k}">${t}</button>`).join('')
+      : q === 'e' ? `<label>Jugador<select id="coPos">${op(R.est)}</select></label><button class="pri" data-a="ficha">Añadir</button><p class="nota">Hasta dos por partido.</p>`
+        : q === 't' ? filas(TECNICO.filter(x => x[0] !== 'cme' || !R.sinMedico)) : q === 'v' ? `${filas(INCENTIVOS.filter(x => x[0] !== 'vmo' || R.mor))}<label>Cartas especiales: cuánto cuestan en total (miles)<input type="number" inputmode="numeric" data-cartas value="${s.vcc || ''}"></label>`
+          : `<label>Puesto<select id="coPos">${op(R.pos, q === 'm' ? 30 : 0)}</select></label><label>Nombre<input id="coNom" maxlength="60"></label><label>Número<input id="coNum" inputmode="numeric" maxlength="3" value="${libre}"></label>${q === 'm' ? '<label class="marca"><input type="checkbox" id="coExtra">Con una habilidad más (+50.000)</label>' : ''}<button class="pri" data-a="ficha">Añadir</button>`}
+<p class="aviso" id="coDi" role="status"></p>${q && 'fme'.includes(q) && ya.length ? `<p class="nota">Ya añadidos: ${esc(ya.map(p => `${p.nom}${p.x === 4 ? '' : ` (${p.pos})`}`).join(', '))}.</p>` : ''}<p class="nota">En total: fichajes ${mil(c.fijo)}, incentivos ${mil(c.inc)}${c.ayuda ? `, de los que ${mil(Math.min(c.ayuda, c.inc))} salen gratis por la diferencia de valoración` : ''}.${c.pasa ? ' Se pasa de lo que hay en el tesoro.' : ''}</p>`;
+    vista = 'compra'; if (!d.open) d.showModal();
+  }
   // Antes de iniciar: clima y público. Nada se guarda ni se ve hasta pulsar «Iniciar el partido».
   function previa(aviso) {
     const { esc, eq } = C, e = A.e, nom = i => esc(eq(i ? A.v : A.l).nombre), hin = e[0].dp && e[1].dp;
-    return `${cartel(A)}${aviso}<section class="paso1"><h3>1. Tirada de clima</h3>${e[0].cli ? `<p class="sale">Ha salido ${e[0].cli}: ${CLIMAS[cual2(e[0].cli)][0].toLowerCase()}.</p>` : ''}${climaDado()}</section>
-<section class="paso1"><h3>2. Público y FAMA</h3><p class="nota">2D6 más el Fan Factor de cada equipo. Hace falta para la tesorería del final.</p>${hin ? `<p class="sale">${A.ent}.000 espectadores. ${e[0].fama || e[1].fama ? `FAMA +${e[0].fama || e[1].fama} para ${nom(e[0].fama ? 0 : 1)}.` : 'FAMA 0 para los dos.'}</p>` : ''}<p class="fila"><button class="sec" data-a="dadoP">Tirar por los dos</button></p><div class="campos">${[0, 1].map(i => `<label>${nom(i)} (2D6)<select data-t="dp" data-e="${i}">${opciones(2, 12, e[i].dp)}</select></label>`).join('')}</div></section>
+    return `${cartel(A)}${aviso}<section class="paso1"><h3>1. Fichajes e incentivos</h3><p class="nota">Solo si los hay. Caben todos los que hagan falta.</p>${[0, 1].map(resumenCompras).join('')}</section>
+<section class="paso1"><h3>2. Tirada de clima</h3>${e[0].cli ? `<p class="sale">Ha salido ${e[0].cli}: ${CLIMAS[cual2(e[0].cli)][0].toLowerCase()}.</p>` : ''}${climaDado()}</section>
+<section class="paso1"><h3>3. Público y FAMA</h3><p class="nota">2D6 más el Fan Factor de cada equipo. Hace falta para la tesorería del final.</p>${hin ? `<p class="sale">${mil(A.ent)} espectadores. ${e[0].fama || e[1].fama ? `FAMA +${e[0].fama || e[1].fama} para ${nom(e[0].fama ? 0 : 1)}.` : 'FAMA 0 para los dos.'}</p>` : ''}<p class="fila"><button class="sec" data-a="dadoP">Tirar por los dos</button></p><div class="campos">${[0, 1].map(i => `<label>${nom(i)} (2D6)<select data-t="dp" data-e="${i}">${opciones(2, 12, e[i].dp)}</select></label>`).join('')}</div></section>
 <section class="paso1">${Nube.lista() ? `<label class="marca"><input type="checkbox" data-t="directo"${quiere ? ' checked' : ''}>Retransmitirlo en directo</label>` : ''}<p class="fila"><button class="pri grande" data-a="empieza">Iniciar el partido</button></p><p class="aviso" id="dichoI" role="status"></p><p class="nota">Hasta que lo inicies no se guarda nada ni lo ve nadie.</p></section><p class="fila"><a class="sec bot" href="#acta">Volver sin iniciarlo</a></p>`;
   }
   const mvps = i => A.e[i].js.filter(p => p.m).length, tope = i => A.conc ? (A.conc - 1 === i ? 0 : 2) : 1;
   const nivel = n => [6, 16, 31, 51, 76, 176].filter(x => n >= x).length, suma5 = p => p.p + 2 * p.i + 3 * p.t + 2 * p.hc.length + 5 * p.m;
+  // Puntos de estrella: los de la hoja (cero si es un fichaje de hoy), los que lleva con este partido y cuántos niveles sube.
+  function puntos({ hoja, p }, i) {
+    const e = C.eq(i ? A.v : A.l); if (!hoja && p.x !== 2) return null;
+    const de = hoja ? hoja.pe : 0, a = A.j && e.hojaJornada >= A.j || !p.hc ? de : de + suma5(p);
+    return { de, a, n: A.j && e.hojaJornada >= A.j ? p.r?.length || 0 : nivel(a) - nivel(de) };
+  }
+  const marcaPE = x => x ? `<span class="pts"><span><b class="num">${x.de}</b>${x.a > x.de ? ` <b class="num mas">${x.a}</b>` : ''}</span><small>PE</small></span>` : '';
   // Quién cruza un nivel de experiencia con lo de este partido. Si la hoja ya lo incluye, solo lo que esté apuntado.
-  const suben = i => { const e = C.eq(i ? A.v : A.l), ya = A.j && e.hojaJornada >= A.j;
-    return gente(i).filter(x => x.hoja && x.p.hc && !x.p.hr.some(h => h > 14)).map(x => ({ ...x, de: x.hoja.pe, a: x.hoja.pe + suma5(x.p), n: ya ? x.p.r.length : nivel(x.hoja.pe + suma5(x.p)) - nivel(x.hoja.pe) })).filter(x => x.n > 0); };
+  const suben = i => {
+    return gente(i).filter(x => x.p.hc && !x.p.hr.some(h => h > 14)).map(x => ({ ...x, ...puntos(x, i) })).filter(x => x.n > 0); };
   const estrella = r => { const a = Math.floor(r / 10), b = r % 10, t = a + b; return `${a} y ${b}: ${t < 10 ? 'habilidad nueva' : ['+1 MO o +1 AR, o habilidad', '+1 AG, o habilidad', '+1 FU, o habilidad'][t - 10]}${a === b ? '. Dobles: puede ser secundaria' : ''}`; };
   function concede(x) {
     if (A.conc) { const s = A.e[A.conc - 1]; s.ff = s.rec = null; }
@@ -188,12 +228,12 @@ ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jorn
   }
   function cierreDe(i) {
     const { esc, eq, foto, logo } = C, s = A.e[i], e = eq(i ? A.v : A.l), g = gano(A, i), pierde = A.conc - 1 === i, gs = gente(i), c = cand[i];
-    const cara = (p, h, sub, mas = '') => `<div class="premio">${foto({ ...h, num: p.n, nombre: p.nom }, e)}<span><b>${esc(p.nom)}</b><small>${sub}</small></span>${mas}</div>`;
+    const cara = (p, h, sub, mas = '') => `<div class="premio">${foto({ ...h, num: p.n, nombre: p.nom, posicion: h?.posicion || p.pos }, e)}<span><b>${esc(p.nom)}</b><small>${sub}</small></span>${mas}</div>`;
     const yo = p => `data-e="${i}" data-n="${esc(p.n)}" data-nom="${esc(p.nom)}"`;
     const mvp = gs.filter(x => x.p.m).map(({ hoja, p }) => cara(p, hoja, 'MVP del partido, 5 PE', `<button class="pel" data-a="quitaM" ${yo(p)}>Cambiar</button>`)).join('')
       + (pierde ? '<p class="nota">Al conceder, su MVP pasa al rival.</p>' : mvps(i) < tope(i) ? `<p class="nota">Marca tres candidatos y la app sortea. Si ya lo habéis sorteado con dados, marca solo al ganador.</p><div class="cands">${gs.filter(x => !x.p.m && !(x.hoja?.baja && A.j === e.hojaJornada + 1)).map(({ p }) => `<button aria-pressed="${c.has(llave(p.n, p.nom))}" data-a="cand" ${yo(p)}>${esc(p.n)}. ${esc(p.nom)}</button>`).join('')}</div><p class="fila"><button class="pri" data-a="sortea" data-e="${i}"${c.size === 1 || c.size === 3 ? '' : ' disabled'}>${c.size === 1 ? 'Darle el MVP' : c.size === 3 ? 'Sortear el MVP' : 'Faltan candidatos'}</button></p>` : '');
     const resultado = g > 0 ? 'victoria' : g ? 'derrota' : 'empate', tira = (k, a, b, t) => `<div class="tira"><button class="sec" data-a="dadoT" data-k="${k}" data-e="${i}">${s[k] ? 'Repetir' : 'Tirar'} ${t}</button><label>O apunta vuestra tirada<select data-t="${k}" data-e="${i}">${opciones(a, b, s[k])}</select></label></div>`;
-    const teso = `${tira('dt', 1, 6, '1D6')}${s.dt ? `<p class="sale">${[`Dado ${s.dt}`, s.fama && `FAMA ${s.fama}`, g >= 0 && `${resultado} 1`, !A.j && 'play-off 1'].filter(Boolean).join(' + ')}${pierde ? '. Sus ganancias van al rival.' : `. Recaudación: ${s.rec}.000${final(s) === null ? '' : `. Tesoro final: ${final(s)}.000`}`}</p>` : ''}${g > 0 ? '<p class="nota">Por ganar, puedes repetir la tirada una vez.</p>' : ''}${s.fama === null ? '<p class="nota">Falta la FAMA: apúntala en «Más datos del acta».</p>' : ''}`;
+    const teso = `${tira('dt', 1, 6, '1D6')}${s.dt ? `<p class="sale">${[`Dado ${s.dt}`, s.fama && `FAMA ${s.fama}`, s.vpa && `patrocinador ${s.vpa}`, g >= 0 && `${resultado} 1`, !A.j && 'play-off 1'].filter(Boolean).join(' + ')}${pierde ? '. Sus ganancias van al rival.' : `. Recaudación: ${mil(s.rec)}${final(s) === null ? '' : `. Tesoro final: ${mil(final(s))}`}`}</p>` : ''}${g > 0 ? '<p class="nota">Por ganar, puedes repetir la tirada una vez.</p>' : ''}${s.vta ? '<p class="nota">Compraste al taquillero: cuenta como un 6.</p>' : ''}${s.fama === null ? '<p class="nota">Falta la FAMA: apúntala en «Más datos del acta».</p>' : ''}`;
     const fama = pierde ? `<p class="nota">Al conceder, pierde 1 de Fan Factor sin tirar: se queda en ${s.ff ?? '–'}. Si concedió por no tener jugadores suficientes, corrígelo en «Más datos del acta».</p>` : `${tira('df', g > 0 ? 3 : 2, g > 0 ? 18 : 12, g > 0 ? '3D6' : '2D6')}${s.df ? `<p class="sale">Ha salido ${s.df} con Fan Factor ${s.ffi}: ${s.ff > s.ffi ? 'sube a' : s.ff < s.ffi ? 'baja a' : 'se queda en'} ${s.ff}.</p>` : ''}`;
     const sub = suben(i).map(({ hoja, p, de, a, n }) => `${cara(p, hoja, `${a === de ? '' : `De ${de} a ${a} PE. `}${n === 1 ? 'Una tirada' : `${n} tiradas`}`)}${Array.from({ length: n }, (_, k) => `<p class="sale">${p.r[k] ? `${estrella(p.r[k])}. ` : ''}<button class="${p.r[k] ? 'pel' : 'sec'}" data-a="dadoS" data-k="${k}" ${yo(p)}>${p.r[k] ? 'Repetir' : 'Tirar 2D6'}</button></p>`).join('')}<label class="largo">Qué se lleva<input data-sube maxlength="120" ${yo(p)} value="${esc(p.sub)}" placeholder="Por ejemplo, Placar"></label>`).join('') || `<p class="nota">Nadie sube de nivel${mvps(i) || pierde ? '' : ' de momento. El MVP puede cambiarlo'}.</p>`;
     return `<section class="cierre"><h3>${logo(e)}${esc(e.nombre)}</h3><h4>1. MVP</h4>${mvp}<h4>2. Tesorería</h4>${teso}<h4>3. Fama (Fan Factor)</h4>${fama}<h4>4. Subidas</h4>${sub}</section>`;
@@ -217,14 +257,14 @@ ${env ? '<div class="enviada"><b>Partido finalizado y acta enviada</b><p>El orga
     let c;
     if (lado < 2) {
       const e = eq(lado ? A.v : A.l);
-      c = `<ul class="gente">${gente(lado).map(({ hoja, p }) => { const x = p.hc ? partes(p) : []; return `<li><button data-a="jugador" data-n="${esc(p.n)}" data-nom="${esc(p.nom)}">${foto({ ...hoja, num: p.n }, e)}<span><b>${esc(p.nom)}</b><small>${esc(hoja ? hoja.posicion : 'Añadido a mano')}${hoja?.baja && A.j === e.hojaJornada + 1 ? '. Según su hoja, se pierde este partido' : ''}</small>${x.length ? `<span class="marcas">${x.map(t => `<i>${esc(t)}</i>`).join('')}</span>` : ''}</span></button></li>`; }).join('')}</ul>
-<div class="campos otro"><label>Nº<input id="masN" inputmode="numeric" maxlength="3"></label><label>Independiente, estelar o fichaje<input id="masNom" maxlength="60" placeholder="Nombre"></label><button class="sec" data-a="mas">Añadir</button></div>`;
+      c = `<ul class="gente">${gente(lado).map(({ hoja, p }) => { const x = p.hc ? partes(p) : []; const pt = puntos({ hoja, p }, lado); return `<li><button data-a="jugador" data-n="${esc(p.n)}" data-nom="${esc(p.nom)}">${foto({ ...hoja, num: p.n, nombre: p.nom, posicion: hoja?.posicion || p.pos }, e)}<span><b>${esc(p.nom)}</b><small>${esc(hoja ? hoja.posicion : [TIPOS[p.x], p.pos].filter(Boolean).join('. '))}${hoja?.baja && A.j === e.hojaJornada + 1 ? '. Según su hoja, se pierde este partido' : ''}</small>${x.length ? `<span class="marcas">${x.map(t => `<i>${esc(t)}</i>`).join('')}</span>` : ''}${pt?.n > 0 && !p.sub ? `<b class="sube">${pt.n > 1 ? `${pt.n} subidas pendientes` : 'Subida pendiente'}</b>` : ''}</span>${marcaPE(pt)}</button></li>`; }).join('')}</ul>
+<div class="campos otro"><label>Nº<input id="masN" inputmode="numeric" maxlength="3"></label><label>Independiente<input id="masNom" maxlength="60" placeholder="Nombre"></label><button class="sec" data-a="mas">Añadir</button></div><p class="fila"><button class="sec" data-a="compra" data-e="${lado}">Fichaje, estrella, mercenario o incentivo</button></p>`;
     } else c = cierre();
     const m = N?.meta, nube = !Nube.lista() ? '' : `<div class="nube">${m?.directo ? '<p><b class="vivo">En directo</b> Lo que apuntes se ve al momento.</p>' : ''}<p class="fila"><button class="sec" data-a="invita">Rellenarla entre los dos</button><button class="sec" data-a="directo">${m?.directo ? 'Parar el directo' : 'Retransmitir en directo'}</button>${m?.directo ? '<button class="pri" data-a="siguenos">Pasar el enlace del directo</button>' : ''}</p><p class="aviso" id="dichoN" role="status"></p></div>`;
     const nada = f === 1 && vacia(A), anula = `<button class="${seguro ? 'pri' : nada ? 'sec' : 'pel'}" data-a="borrar">${seguro ? '¿Seguro? Pulsa otra vez' : 'Anular este partido'}</button><span class="aviso" id="dichoB" role="status"></span>`;
     const ots = f === 1 ? A.e.flatMap((s, e) => s.ot.map(o => ({ ...o, e }))).sort((x, y) => x.id < y.id ? 1 : -1) : [];
     if (f === 1) c += `${ots.length ? `<section class="sueltas"><h3>Otras jugadas apuntadas</h3><ul>${ots.map(o => `<li><i style="background-image:url(img/directo/${o.k}.jpg)"></i><span>${esc(deOtra(o))}<small>${esc([enTurno(o.tu), o.k !== 'pat' && eq(o.e ? A.v : A.l).nombre].filter(Boolean).join('. '))}</small></span><button class="pel" data-a="otQuita" data-id="${o.id}">Quitar</button></li>`).join('')}</ul></section>` : ''}<div class="mesa">${hecho ? `<p role="status">Apuntado: ${esc(hecho)}</p>` : ''}${turno()}<button class="pri" data-a="otras">Otra jugada</button></div>`;
-    return `${cartel(A, f === 1 ? '<button data-a="clima">Cambiar</button>' : '')}${f === 1 ? `<p class="fila"><button class="pri" data-a="acaba">Finalizar el partido</button>${nada ? anula : ''}</p>` : ''}${aviso}${f === 2 && N?.meta?.estado === 'enviada' ? '' : nube}<div class="tabs${f === 1 ? ' dos' : ''}" role="tablist">${f === 2 ? tab(2, 'Cerrar el acta') : ''}${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}</div>${f === 1 ? c.replace('<div class="mesa">', `${nada ? '' : `<p class="fila anula">${anula}</p>`}<div class="mesa">`) : c + `<p class="fila anula">${anula}</p>`}`;
+    return `${cartel(A, f === 1 ? '<button data-a="clima">Cambiar clima</button>' : '')}${f === 1 ? `<p class="fila"><button class="pri" data-a="acaba">Finalizar el partido</button>${nada ? anula : ''}</p>` : ''}${aviso}${f === 2 && N?.meta?.estado === 'enviada' ? '' : nube}<div class="tabs${f === 1 ? ' dos' : ''}" role="tablist">${f === 2 ? tab(2, 'Cerrar el acta') : ''}${tab(0, eq(A.l).nombre)}${tab(1, eq(A.v).nombre)}</div>${f === 1 ? c.replace('<div class="mesa">', `${nada ? '' : `<p class="fila anula">${anula}</p>`}<div class="mesa">`) : c + `<p class="fila anula">${anula}</p>`}`;
   }
   // Parte y turno: opcional. Se queda puesto y se apunta con cada jugada.
   let hecho = '', de = null, vista = '';
@@ -259,9 +299,9 @@ ${env ? '<div class="enviada"><b>Partido finalizado y acta enviada</b><p>El orga
     const { esc, eq } = C, k = n => n === null ? '–' : `${n}K`, v = n => n ?? '–';
     const t = i => { const s = a.e[i], e = eq(i ? a.v : a.l), js = s.js.filter(p => !vacio(p)).sort((x, y) => (+x.n || 99) - (+y.n || 99));
       return `<section class="hoja"><h3>${esc(e.nombre)}</h3><p>${esc(`${i ? 'Visitante' : 'Local'}. ${e.entrenador}, ${e.raza}. Valoración ${k(s.val)}`)}</p>
-<dl>${[['Tesoro inicial', k(s.ti)], ['Recaudación', k(s.rec)], ['Tesoro final', k(final(s))], ['FF inicial', v(s.ffi)], ['FF final', v(s.ff)], ['FAMA', v(s.fama)]].map(([x, y]) => `<div><dt>${x}</dt><dd>${y}</dd></div>`).join('')}</dl>
+<dl>${[['Tesoro inicial', k(s.ti)], ['Recaudación', k(s.rec)], ['Tesoro final', k(final(s, a))], ['FF inicial', v(s.ffi)], ['FF final', v(s.ff)], ['FAMA', v(s.fama)]].map(([x, y]) => `<div><dt>${x}</dt><dd>${y}</dd></div>`).join('')}</dl>
 <div class="desliza"><table><thead><tr><th class="i">Nº</th><th class="i">Jugador</th><th>Pase</th><th>INT</th><th>TD</th><th>MVP</th><th class="i">Heridas</th><th>Calav.</th><th class="i">Subidas</th></tr></thead><tbody>${js.map(p => `<tr><td class="i">${esc(p.n)}</td><td class="i">${esc(p.nom)}</td><td>${p.p || ''}</td><td>${p.i || ''}</td><td>${p.t || ''}</td><td>${p.m ? 'X' : ''}</td><td class="i">${esc([...p.hc.map(h => `H+(${h})`), ...p.hr.map(h => `H−(${h})`), p.sec].filter(Boolean).join(' '))}</td><td>${calav(p) || ''}</td><td class="i">${esc(p.sub)}</td></tr>`).join('') || '<tr><td class="i" colspan="9">Sin nada apuntado</td></tr>'}</tbody></table></div>
-${TXT.filter(([x]) => s[x]).map(([x, y]) => `<p><b>${y}:</b> ${esc(s[x])}</p>`).join('')}</section>`; };
+${[['Adquisiciones', 1], ['Incentivos', 0]].map(([t, f]) => [t, compras(a, i, f)]).filter(x => x[1].length).map(([t, l]) => `<p><b>${t}:</b> ${esc(l.join('; '))}</p>`).join('')}${TXT.filter(([x]) => s[x]).map(([x, y]) => `<p><b>${y}:</b> ${esc(s[x])}</p>`).join('')}</section>`; };
     return `${cartel(a)}${medio}<p class="nota arriba">${a.ent === null ? '' : `Entrada: ${a.ent}K. `}${a.conc ? esc(`Partido concedido por ${eq(a.conc === 1 ? a.l : a.v).nombre}. `) : ''}H+: herida causada. H−: herida recibida.</p><div class="divs hojas">${t(0)}${t(1)}</div><p class="fila noimp">${botones}</p><p class="aviso noimp" id="dicho" role="status"></p>`;
   }
 
@@ -269,15 +309,15 @@ ${TXT.filter(([x]) => s[x]).map(([x, y]) => `<p><b>${y}:</b> ${esc(s[x])}</p>`).
     const d = $('#ventana'), p = ficha(quien.n, quien.nom), { esc } = C;
     const paso = (k, t) => `<div class="paso"><span>${t}</span><button data-a="menos" data-k="${k}" aria-label="Quitar ${t}">−</button><b class="num">${p[k]}</b><button data-a="mas1" data-k="${k}" aria-label="Sumar ${t}">+</button></div>`;
     const her = (k, t) => `<label>${t}<select data-h="${k}"><option value="">Añadir (resultado del 1D16)</option>${Array.from({ length: 16 }, (_, i) => `<option value="${i + 1}">${i + 1}: ${GRAV(i + 1)}</option>`).join('')}</select></label>${p[k].length ? `<p class="marcas">${p[k].map((h, i) => `<button data-a="quita" data-k="${k}" data-i="${i}" aria-label="Quitar ${GRAV(h)}, ${h}">${h}: ${GRAV(h)} ✕</button>`).join('')}</p>` : ''}`;
-    vista = 'jugador';
-    d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3><button class="pri" data-a="cierra">Listo</button></div>${fase(A) === 1 ? `<div>${turno()}</div>` : ''}${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
+    vista = 'jugador'; const pt = puntos({ hoja: C.eq(lado ? A.v : A.l).jugadores.find(j => j.num === p.n && j.nombre === p.nom), p }, lado);
+    d.innerHTML = `<div class="tit"><h3>${esc(p.n)}. ${esc(p.nom)}</h3>${marcaPE(pt)}<button class="pri" data-a="cierra">Listo</button></div>${pt?.n > 0 && !p.sub ? '<p><b class="sube">Subida pendiente</b> Se tira al finalizar el partido.</p>' : ''}${fase(A) === 1 ? `<div>${turno()}</div>` : ''}${paso('t', 'Touchdowns')}${paso('p', 'Pases')}${paso('i', 'Intercepciones')}
 ${her('hc', 'Heridas causadas (H+)')}${her('hr', 'Heridas recibidas (H−)')}
 ${p.hr.some(h => h > 10) ? `<label>Qué secuela o lesión<input data-h="sec" maxlength="80" value="${esc(p.sec)}" placeholder="Por ejemplo, −1 MO"></label>` : ''}
 <label>Calaveras (Trofeo Ayusín-Lombardi)<select data-h="k"><option value="">Añadir bloqueo fallado</option>${CAL.map(([t, n]) => `<option value="${n}">${t}: ${n} ${n === 1 ? 'punto' : 'puntos'}</option>`).join('')}</select></label>${p.k.length ? `<p class="marcas">${p.k.map((n, i) => `<button data-a="quita" data-k="k" data-i="${i}" aria-label="Quitar ${n} puntos">${n} ${n === 1 ? 'punto' : 'puntos'} ✕</button>`).join('')}</p>` : ''}
 ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de este jugador</button>' : ''}${fase(A) === 2 ? `<label>Subida<input data-h="sub" maxlength="120" value="${esc(p.sub)}" placeholder="Por ejemplo, Placar"></label>` : ''}${p.x ? '<p><button class="pel" data-a="fuera">Quitar a este jugador del acta</button></p>' : ''}`;
     if (!d.open) d.showModal();
   }
-  const cierra = () => { if (!A) return; A.e.forEach(s => { s.js = s.js.filter(p => !vacio(p)); }); guarda(); C.repinta(); };
+  const cierra = () => { if (!A) return; A.e.forEach(s => { s.js = s.js.filter(p => !vacio(p)); }); if (fase(A)) guarda(); C.repinta(); };
   const di = t => { const x = $('#dicho') || $('#dichoN'); if (x) x.textContent = t; };
   const diN = t => { const x = $('#dichoN'); if (x) x.textContent = t; };
 
@@ -325,6 +365,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
   const deOtra = x => x.k === 'pat' ? `Patada inicial${x.d ? `: ${PATADAS[x.d - 1]}` : ''}` : x.nom ? `${x.nom} ${OTRAS[x.k].f}` : OTRAS[x.k].t;
   const frase = x => OTRAS[x.k] ? deOtra(x) : ({ t: `¡Touchdown de ${x.nom}!`, p: `Pase completado de ${x.nom}`, i: `Intercepción de ${x.nom}`, m: `${x.nom}, MVP del partido`, hc: `${x.nom} causa una herida: ${GRAV(x.d).toLowerCase()}`, hr: `${x.nom} cae: ${GRAV(x.d).toLowerCase()}`, k: `${x.nom} falla un bloqueo con calavera` })[x.k];
   const buenas = l => l.map(x => ({ ms: entre(x?.ms, 0, 9e15) || 0, e: x?.e === 1 ? 1 : 0, k: x?.k, n: txt(x?.n, 4), nom: txt(x?.nom, 60), d: entre(x?.d, 0, 16) || 0, tu: entre(x?.tu, 0, 44) || 0 })).filter(x => Object.hasOwn(OTRAS, x.k) || ['t', 'p', 'i', 'm', 'hc', 'hr', 'k'].includes(x.k)).sort((a, b) => a.ms - b.ms);
+  const puestoDe = (a, x) => a.e[x.e].js.find(p => p.nom === x.nom && p.pos)?.pos;
   let son = null;
   function suena(td) { if (!son) return; const t = son.currentTime; (td ? [523, 659, 784, 1047] : [880]).forEach((f, i) => { const o = son.createOscillator(), g = son.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.25, t + i * .14); g.gain.exponentialRampToValueAtTime(.001, t + i * .14 + .3); o.connect(g).connect(son.destination); o.start(t + i * .14); o.stop(t + i * .14 + .32); }); navigator.vibrate?.(td ? [120, 60, 240] : 90); }
   // Cada dispositivo recuerda qué jugadas ha visto de los últimos partidos que ha seguido.
@@ -357,7 +398,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     const a = V.x.a, i = x.e ? a.v : a.l, e = C.eq(i), muere = (x.k === 'hr' || x.k === 'hc') && x.d > 14, c = $('#canto');
     const [img, gran] = { t: ['td', '¡Touchdown!'], p: ['pase', '¡Pase!'], i: ['intercepcion', '¡Intercepción!'], m: ['mvp', 'MVP'], hc: ['herida', '¡Herida!'], hr: ['herida', '¡Al suelo!'], k: ['calavera', '¡Calavera!'] }[x.k] || [x.k, OTRAS[x.k].g];
     const pasa = OTRAS[x.k] ? deOtra(x) : x.k === 'k' ? `${x.nom} falla el bloqueo` : x.k === 'hc' ? `${x.nom} causa: ${GRAV(x.d).toLowerCase()}` : x.k === 'hr' ? `${x.nom}: ${GRAV(x.d).toLowerCase()}` : x.nom;
-    c.className = 'j-' + x.k; c.innerHTML = `<div class="ev-img" style="background-image:url(img/directo/${muere ? 'muerte' : img}.jpg)"></div>${x.k === 't' ? `<div class="papel">${Array.from({ length: 36 }, (_, n) => `<i style="left:${n * 37 % 100}%;animation-delay:${(n * 53 % 100) / 90}s;background:${['#ffd84d', '#fff', '#c2242f', '#a5d610'][n % 4]}"></i>`).join('')}</div>` : ''}<div class="ev-t"><b>${muere ? '¡Muerto!' : gran}</b><div class="ev-j">${x.nom ? C.foto({ num: x.n, nombre: x.nom, foto: e.jugadores.find(y => y.nombre === x.nom)?.foto }, e) : ''}<span>${C.esc(pasa)}<small>${C.esc([x.k !== 'pat' && e.nombre, enTurno(x.tu)].filter(Boolean).join('. '))}</small></span></div><div class="ev-m">${C.logo(C.eq(a.l))}<span class="num">${hasta(x)}</span>${C.logo(C.eq(a.v), 1)}</div></div>`;
+    c.className = 'j-' + x.k; c.innerHTML = `<div class="ev-img" style="background-image:url(img/directo/${muere ? 'muerte' : img}.jpg)"></div>${x.k === 't' ? `<div class="papel">${Array.from({ length: 36 }, (_, n) => `<i style="left:${n * 37 % 100}%;animation-delay:${(n * 53 % 100) / 90}s;background:${['#ffd84d', '#fff', '#c2242f', '#a5d610'][n % 4]}"></i>`).join('')}</div>` : ''}<div class="ev-t"><b>${muere ? '¡Muerto!' : gran}</b><div class="ev-j">${x.nom ? C.foto({ num: x.n, nombre: x.nom, foto: e.jugadores.find(y => y.nombre === x.nom)?.foto, posicion: puestoDe(a, x) }, e) : ''}<span>${C.esc(pasa)}<small>${C.esc([x.k !== 'pat' && e.nombre, enTurno(x.tu)].filter(Boolean).join('. '))}</small></span></div><div class="ev-m">${C.logo(C.eq(a.l))}<span class="num">${hasta(x)}</span>${C.logo(C.eq(a.v), 1)}</div></div>`;
     c.hidden = false; clearTimeout(c.t); c.t = setTimeout(sigue, x.k === 't' || muere ? 5500 : OTRAS[x.k] ? 3200 : 3800);
     suena(x.k === 't');
   }
@@ -374,7 +415,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
     const { a, jugadas, estado } = V.x, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = enVivo(V.x);
-    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${C.enApk ? '' : '<button class="sec" data-a="imprimeV">Imprimir o guardar en PDF</button>'}<button class="pri" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+    return `<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${C.enApk ? '' : '<button class="sec" data-a="imprimeV">Imprimir o guardar en PDF</button>'}<button class="pri" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto, posicion: puestoDe(a, y) }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
   }
   function unir(resto) {
     const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
@@ -429,6 +470,18 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
       const abierta = $('#ventana').open; if (!abierta) C.repinta(); else if (vista === 'otras') otras(); else ventana();
       (abierta ? $('#ventana') : $('#main')).querySelector(`[data-a=tur][data-d="${b.dataset.d}"]`)?.focus({ preventScroll: true });
     }
+    else if (a === 'compra') { quien = null; tienda = { i: +b.dataset.e, q: '' }; compra(); }
+    else if (a === 'tienda') { tienda.q = b.dataset.q; compra(); }
+    else if (a === 'cuanto') { const k = b.dataset.k, s = A.e[tienda.i], max = [...TECNICO, ...INCENTIVOS].find(x => x[0] === k)[2]; s[k] = Math.max(0, Math.min(max, (s[k] || 0) + +b.dataset.d)) || null; if (fase(A)) guarda(); const y = $('#ventana').scrollTop; compra(); $('#ventana').scrollTop = y; $(`#ventana [data-k=${k}][data-d="${b.dataset.d}"]`).focus({ preventScroll: true }); }
+    else if (a === 'ficha') {
+      const { i, q } = tienda, R = raza(A, i), [pos, c] = R[q === 'e' ? 'est' : 'pos'][+$('#coPos').value] || [], js = A.e[i].js, nom = q === 'e' ? pos : $('#coNom').value.trim(), mal = t => { $('#coDi').textContent = t; };
+      if (!nom) { mal('Falta el nombre.'); return $('#coNom').focus(); }
+      if (gente(i).some(x => x.p.nom === nom)) return mal(`${nom} ya está en la plantilla.`);
+      if (q === 'e' && js.filter(p => p.x === 4).length > 1) return mal('El máximo son dos estrellas por partido.');
+      const p = ficha(q === 'e' ? '★' : $('#coNum').value.trim() || '*', nom, 1, i); Object.assign(p, { x: { f: 2, m: 3, e: 4 }[q], pos: q === 'e' ? '' : pos, cos: c + (q === 'm' ? 30 + ($('#coExtra').checked ? 50 : 0) : 0) });
+      if (fase(A)) guarda(); compra(); $('#coDi').textContent = `${nom} añadido.`;
+    }
+    else if (a === 'fuera2') { const s = A.e[+b.dataset.e]; s.js = s.js.filter(q => q.n !== b.dataset.n || q.nom !== b.dataset.nom); if (fase(A)) guarda(); C.repinta(); }
     else if (a === 'otras') { if (b.dataset.de && quien) { de = { ...quien, i: lado }; quien = null; } else if (!$('#ventana').open) { quien = null; de = null; } otras(); }
     else if (a === 'ot') { if (de) otPon(b.dataset.k, de.i, de.n, de.nom); else otras(b.dataset.k); }
     else if (a === 'otPon') { const { k, e: i, n, nom, d } = b.dataset; otPon(k, +i || 0, n, nom, +d || 0); if (k === 'pat' && PATADAS[d - 1] === 'Cambio de clima') $('#main [data-a=clima]')?.click(); }
@@ -438,7 +491,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     else if (a === 'dadoT') ponDado(b.dataset.k, +b.dataset.e, b.dataset.k === 'dt' ? dado(6) : dado(6) + dado(6) + (gano(A, +b.dataset.e) > 0 ? dado(6) : 0));
     else if (a === 'clima') { quien = null; $('#ventana').innerHTML = `<div class="tit"><h3>Cambio de clima</h3><button class="sec" data-a="cierra">Cerrar</button></div><p>Ahora hay ${A.e[0].cli ? CLIMAS[cual2(A.e[0].cli)][0].toLowerCase() : 'clima sin tirar'}. Quienes sigan el directo verán el cambio.</p>${climaDado()}`; $('#ventana').showModal(); }
     else if (a === 'empieza') {
-      if (!A.e[0].cli) { $('#dichoI').textContent = 'Falta la tirada de clima: está arriba, en el paso 1.'; return; }
+      if (!A.e[0].cli) { $('#dichoI').textContent = 'Falta la tirada de clima: está arriba, en el paso 2.'; return; }
       const si = quiere; A.e[0].ini = Date.now(); guarda(); C.repinta(); scrollTo(0, 0);
       if (si) conNube(async () => { await pon({ directo: true }); if (N.meta) N.meta.directo = true; C.repinta(); });
       else comparteYa();
@@ -474,6 +527,7 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
   document.addEventListener('change', e => {
     const { t, e: i } = e.target.dataset || {}; if (!A) return;
     if (t === 'directo') quiere = e.target.checked; else if (t) ponDado(t, +i || 0, e.target.value);
+    else if (e.target.matches('[data-cartas]')) { A.e[tienda.i].vcc = entre(e.target.value, 0, 999); if (fase(A)) guarda(); compra(); }
     else if (e.target.matches('[data-sube]')) { ficha(e.target.dataset.n, e.target.dataset.nom, 0, +i).sub = e.target.value.trim(); guarda(); $('#repaso').innerHTML = repaso(); }
   });
   document.addEventListener('toggle', e => { if (e.target.id === 'masDatos') masDatos = e.target.open; }, true);

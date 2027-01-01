@@ -25,7 +25,7 @@ const logo = (e, gira) => /^img\/equipos\/[\w-]+\.jpg\?v=\w+$/.test(e.logo || ''
 // Foto que haya puesto el entrenador en el Drive; si no, el dibujo de su puesto con los colores del equipo; si no lo hay, el casco.
 const dibujo = (j, e) => { const suya = /^img\/jugadores\/[\w-]+\.jpg\?v=\w+$/.test(j.foto || ''), p = (j.posicion || e.jugadores.find(x => x.nombre === j.nombre)?.posicion || '').replace(/^Independiente /, ''), d = `${e.id}-${PUESTOS[p]}`;
   return suya ? j.foto : FIGURAS.includes(d) ? `img/figuras/${d}.jpg` : `img/cascos/${BASES.includes(e.id) ? e.id : 'general'}.jpg`; };
-const foto = (j, e) => `<span class="foto"><img src="${dibujo(j, e)}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : '✚'}</span></span>`;
+const foto = (j, e) => `<span class="foto"><img src="${dibujo(j, e)}" alt="" loading="lazy" decoding="async"><span class="num">${/^\d+$/.test(j.num) ? esc(j.num) : j.num === '★' ? '★' : '✚'}</span></span>`;
 const chip = (e, sub) => `<button class="eqn" data-eq="${esc(e.id)}">${logo(e)}<span><b>${esc(e.nombre)}</b><small>${esc(sub ?? `${e.entrenador}, ${e.raza}`)}</small></span></button>`;
 
 // Subidas («+MO» entre las habilidades adquiridas) y bajadas (columna Lesiones de la hoja).
