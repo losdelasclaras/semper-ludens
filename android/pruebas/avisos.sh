@@ -25,7 +25,9 @@ espera() { for i in $(seq 12); do avisos | grep -qF "$1" && return 0; sleep 3; d
 toca() { for i in $(seq 7); do adb shell uiautomator dump /sdcard/v.xml > /dev/null 2>&1; b=$(adb shell cat /sdcard/v.xml | grep -oP "(text|content-desc)=\"${2-[^\"]*}$1${2-[^\"]*}\"[^>]*?bounds=\"\K[^\"]+" | head -1); if [ -n "$b" ]; then read -r x1 y1 x2 y2 <<< "$(echo "$b" | tr -c '0-9' ' ')"; adb shell input tap $(((x1+x2)/2)) $(((y1+y2)/2)); return 0; fi; sleep 3; done; mal "no encuentro «$1» en pantalla"; adb shell cat /sdcard/v.xml | head -c 3000; return 1; }
 pon true "$A"
 adb install -r android/app/build/outputs/apk/debug/app-debug.apk && ok instalada || mal instalar
+for i in $(seq 20); do adb shell ping -c1 -W1 10.0.2.2 > /dev/null 2>&1 && break; sleep 2; done; sleep 5
 adb shell am start -W -n org.semperludens.app/.Principal --es id $ID; sleep 12; foto 1-directo
+adb shell uiautomator dump /sdcard/v.xml > /dev/null 2>&1; adb shell cat /sdcard/v.xml | grep -q Reintentar && { toca Reintentar; sleep 6; adb shell am force-stop org.semperludens.app; adb shell am start -W -n org.semperludens.app/.Principal --es id $ID; sleep 10; }
 if [ "$1" = archivos ]; then
 # El PDF sale a compartir y el botón de una foto abre la galería.
 for i in 1 2 3 4; do adb shell input swipe 500 1900 500 300 150; done; sleep 2; foto 7-abajo
@@ -35,6 +37,11 @@ adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | 
 adb shell input keyevent 4; sleep 2; toca 'Guardar en PDF'; sleep 7; foto 9-guarda
 adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qi 'documentsui' && ok "el PDF se puede guardar" || mal "no deja guardar el PDF"
 toca 'SAVE'; sleep 4; adb shell ls -l /sdcard/Download /sdcard/Documents | grep -i 'acta' && ok "PDF guardado" || mal "el PDF no está"
+resumida() { adb shell dumpsys activity activities | grep -iE 'topResumed|ResumedActivity' | grep -qiE "$1"; }
+adb shell am force-stop org.semperludens.app; adb shell am start -W -n org.semperludens.app/.Principal; sleep 8
+for i in 1 2; do adb shell input swipe 500 1700 500 900 300; done; sleep 2; toca 'plantillas'; sleep 3; toca 'Polesus Tails'; sleep 3; adb shell input swipe 500 1700 500 900 300; sleep 2
+toca 'Cambiar la foto de'; sleep 3; foto 10-ventana; toca 'Elegir una foto'; sleep 6; foto 11-galeria
+resumida 'documentsui|picker|photos' && ok "se puede elegir una foto" || mal "no abre la galería"
 adb logcat -d | grep -E 'AndroidRuntime' | tail -40 > salida/errores.txt; grep -q 'FATAL' salida/errores.txt && mal "se cerró con error" || ok "sin cierres"
 adb emu kill; pkill -f fs.jar; pkill -f 'http.server 8123'; exit $fallo
 fi
