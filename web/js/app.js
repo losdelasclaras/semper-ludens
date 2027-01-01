@@ -56,11 +56,12 @@ function marcador() {
   const L = eq(m.local), V = eq(m.visitante), lado = (e, g) => `<div>${logo(e, g)}<span class="eq">${esc(e.nombre)}</span></div>`;
   return `<a id="marcador" href="#partidos">${lado(L)}<div><small>${m.jugado ? 'Último resultado' : 'Próximo partido'}</small><span class="num">${m.jugado ? `${+m.tdL} – ${+m.tdV}` : 'VS'}</span><small>Jornada ${+m.jornada}</small></div>${lado(V, 1)}</a>`;
 }
+const volver = () => { const a = Acta.aMedias(); return a ? `<a class="volver" href="#acta/${esc(Acta.clave(a.j, a.l, a.v))}">Volver a tu acta<small>${esc(eq(a.l).nombre)} – ${esc(eq(a.v).nombre)}</small></a>` : ''; };
 function inicio() {
   const divs = [...new Set(D.equipos.map(e => e.division))], j = abierta(), q = D.partidos.filter(m => m.jornada === j && !m.jugado).length;
   const top = jugadores().sort((a, b) => b.pe - a.pe)[0];
   const boton = (id, titulo, sub, extra = '') => `<a class="bt bt-${id}" href="#${id}">${extra}<span><b>${titulo}</b><small>${sub}</small></span></a>`;
-  return `<section class="hero"><div class="club"><img src="img/logo-512.png" alt="" width="190" height="190"><div><h1>Club Semper Ludens</h1><p>${esc(`${D.edicion} Liga de Blood Bowl`.trim())}</p></div></div>${marcador()}</section>
+  return `<section class="hero"><div class="club"><img src="img/logo-512.png" alt="" width="190" height="190"><div><h1>Club Semper Ludens</h1><p>${esc(`${D.edicion} Liga de Blood Bowl`.trim())}</p></div></div>${marcador()}${volver()}</section>
 <nav class="botones" aria-label="Menú">
 ${boton('clasificacion', 'Clasificación', 'Divisiones, Spyke Cup y Kroncha Cup', `<span class="lideres" aria-hidden="true">${divs.map(d => logo(Liga.division(d, T, D.partidos)[0].e)).join('')}</span>`)}
 ${boton('partidos', 'Partidos', j === undefined ? 'Liguilla terminada' : `Jornada ${+j}, ${q === 1 ? 'falta 1' : `faltan ${q}`}`)}

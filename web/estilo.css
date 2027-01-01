@@ -198,3 +198,5 @@ body:not(.con-fotos) .cambia{pointer-events:none}body:not(.con-fotos) .cambia i{
 .p-de{position:absolute;left:16px;top:max(16px,env(safe-area-inset-top));display:flex;align-items:center;gap:10px;font-weight:600}.p-de :is(.logo,svg){width:40px;height:40px;object-fit:contain}.p-salta{position:absolute;right:12px;top:max(12px,env(safe-area-inset-top));background:#000a;color:#fff;font-weight:700;padding:0 18px}
 @keyframes entraizq{from{opacity:0;transform:translateX(-70px)}}@keyframes entrader{from{opacity:0;transform:translateX(70px)}}@keyframes salta{from{opacity:0;transform:scale(1.35) rotate(3deg)}}
 @media(prefers-reduced-motion:reduce){.pres *,#canto.p-cli::before{animation:none!important}}
+.volver{display:block;text-align:center;background:var(--rojob);color:#fff;font-weight:700;font-size:18px;line-height:1.25;text-decoration:none;border-radius:12px;padding:12px 16px;margin:10px auto 0;max-width:560px;position:relative}.volver small{display:block;font-weight:400;font-size:14px}
+#main a.pri.bot{color:#fff}

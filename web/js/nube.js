@@ -34,13 +34,19 @@ const Nube = (() => {
   }
   const fecha = l => l.map((x, i) => ({ ...x, ms: Date.now() + i }));
 
+  const enCola = new Map();
   return {
     lista: () => !!NUBE, vuelve, cambios,
     async crea(a, vacia, directo) {
-      const { F, db } = await plazo(ya()), uid = await plazo(yo()), id = azar(), llave = azar(), ref = F.doc(db, 'actas', id);
-      await plazo(F.setDoc(ref, { dueno: uid, creada: F.serverTimestamp(), cambiada: F.serverTimestamp(), j: a.j, l: a.l, v: a.v, ent: a.ent, conc: a.conc, e0: lado(a.e[0]), e1: lado(a.e[1]), estado: 'abierta', directo, jugadas: fecha(cambios(vacia, a).nuevas).slice(0, 380) }));
-      await plazo(F.setDoc(F.doc(ref, 'privado', 'llave'), { llave }));
-      return { id, llave, mia: 1 };
+      const { F, db } = await plazo(ya()), uid = await plazo(yo());
+      // Con mala conexión el envío queda en cola: al reintentar se espera a ese mismo, para no dejar dos actas iguales.
+      const k = [a.j, a.l, a.v, a.e[0].ini].join(), va = enCola.get(k);
+      if (va) { const r = await plazo(va); enCola.delete(k); return r; }
+      const id = azar(), llave = azar(), ref = F.doc(db, 'actas', id), base = a;
+      const p = F.setDoc(ref, { dueno: uid, creada: F.serverTimestamp(), cambiada: F.serverTimestamp(), j: a.j, l: a.l, v: a.v, ent: a.ent, conc: a.conc, e0: lado(a.e[0]), e1: lado(a.e[1]), estado: 'abierta', directo, jugadas: fecha(cambios(vacia, a).nuevas).slice(0, 380) })
+        .then(() => F.setDoc(F.doc(ref, 'privado', 'llave'), { llave })).then(() => ({ id, llave, mia: 1, base }));
+      enCola.set(k, p); p.catch(() => enCola.delete(k));
+      const r = await plazo(p); enCola.delete(k); return r;
     },
     async une(id, llave) {
       const { F, db } = await plazo(ya()), uid = await plazo(yo()), ref = F.doc(db, 'actas', id);
