@@ -5060,6 +5060,312 @@
    "rivalId": "victor"
   }
  ],
+ "palmares": [
+  {
+   "ed": 1,
+   "campeon": {
+    "equipo": "Green Peazers",
+    "entrenador": "Queve"
+   },
+   "finalista": {
+    "equipo": "Adictos a la Piedra Verde",
+    "entrenador": "Santi"
+   }
+  },
+  {
+   "ed": 2,
+   "campeon": {
+    "equipo": "Veganiac Raiders",
+    "entrenador": "Queve"
+   },
+   "finalista": {
+    "equipo": "Elfos de Marcos",
+    "entrenador": "Marcos"
+   },
+   "garrapato": {
+    "equipo": "Army Beyond the Wall",
+    "entrenador": "Alex"
+   }
+  },
+  {
+   "ed": 3,
+   "campeon": {
+    "equipo": "Dínamo de Kislev",
+    "entrenador": "Queve"
+   },
+   "finalista": {
+    "equipo": "Menzoberranzan Football Team",
+    "entrenador": "Lípiz"
+   },
+   "garrapato": {
+    "equipo": "Broncos de Midelheim",
+    "entrenador": "Rodri"
+   }
+  },
+  {
+   "ed": 4,
+   "campeon": {
+    "equipo": "Imperial Ravens",
+    "entrenador": "Corte"
+   },
+   "finalista": {
+    "equipo": "Montevil Margaritos",
+    "entrenador": "Frutos"
+   }
+  },
+  {
+   "ed": 5,
+   "campeon": {
+    "equipo": "K.G.B.",
+    "entrenador": "Queve"
+   },
+   "finalista": {
+    "equipo": "Montevil Traumaturgos",
+    "entrenador": "Frutos"
+   },
+   "garrapato": {
+    "equipo": "Los Chews",
+    "entrenador": "Miguel"
+   }
+  },
+  {
+   "ed": 6,
+   "campeon": {
+    "equipo": "Ratas Blancas de Sumatra",
+    "entrenador": "Chus"
+   },
+   "finalista": {
+    "equipo": "Los Chews",
+    "entrenador": "Miguel"
+   },
+   "garrapato": {
+    "equipo": "Mudito's Team",
+    "entrenador": "Tomás"
+   }
+  },
+  {
+   "ed": 7,
+   "campeon": {
+    "equipo": "Akhenaton Rangers",
+    "entrenador": "Corte"
+   },
+   "finalista": {
+    "equipo": "Los Arrancacorazones",
+    "entrenador": "Jesús"
+   },
+   "garrapato": {
+    "equipo": "Perfumerías Avenida",
+    "entrenador": "Jaime"
+   }
+  },
+  {
+   "ed": 8,
+   "campeon": {
+    "equipo": "Llobos Casinos",
+    "entrenador": "Yoni"
+   },
+   "finalista": {
+    "equipo": "Frente Popular de Altdorf",
+    "entrenador": "Queve"
+   },
+   "garrapato": {
+    "equipo": "Croac Blacks",
+    "entrenador": "Jaime"
+   },
+   "spyke": {
+    "equipo": "Muerte por Kiki",
+    "entrenador": "Jesús"
+   },
+   "kroncha": {
+    "equipo": "Die Orks des Nordens",
+    "entrenador": "Buru"
+   }
+  },
+  {
+   "ed": 9,
+   "campeon": {
+    "equipo": "Kaostiadores",
+    "entrenador": "Marcos"
+   },
+   "finalista": {
+    "equipo": "Llobos Casinos",
+    "entrenador": "Yoni"
+   },
+   "garrapato": {
+    "equipo": "Ceares Harlequins",
+    "entrenador": "Valdés"
+   },
+   "spyke": {
+    "equipo": "Montevil Taurómacos",
+    "entrenador": "Frutos"
+   },
+   "kroncha": {
+    "equipo": "Kaostiadores",
+    "entrenador": "Marcos"
+   }
+  },
+  {
+   "ed": 10,
+   "campeon": {
+    "equipo": "Montevil Taurómacos",
+    "entrenador": "Frutos"
+   },
+   "finalista": {
+    "equipo": "Llobos Casinos",
+    "entrenador": "Yoni"
+   },
+   "garrapato": {
+    "equipo": "Night Witches",
+    "entrenador": "Cárol"
+   },
+   "spyke": {
+    "equipo": "Mariemburgo Rottens",
+    "entrenador": "Víctor"
+   },
+   "kroncha": {
+    "equipo": "Minas Tur B.C.",
+    "entrenador": "Marilú"
+   }
+  },
+  {
+   "ed": 11,
+   "campeon": {
+    "equipo": "Real Ma'greed B.B.C.",
+    "entrenador": "Prado"
+   },
+   "finalista": {
+    "equipo": "Señores de la Sangre",
+    "entrenador": "Marcos"
+   },
+   "garrapato": {
+    "equipo": "Mootland Cannibals",
+    "entrenador": "Corte"
+   },
+   "spyke": {
+    "equipo": "Sospechosos Habituales",
+    "entrenador": "Buru"
+   },
+   "kroncha": {
+    "equipo": "Minas Tur B.C.",
+    "entrenador": "Marilú"
+   }
+  },
+  {
+   "ed": 12,
+   "campeon": {
+    "equipo": "Only Goats B.B.C.",
+    "entrenador": "Marcos"
+   },
+   "finalista": {
+    "equipo": "Croac Blacks",
+    "entrenador": "Corte"
+   },
+   "garrapato": {
+    "equipo": "Rayo Ellyriano",
+    "entrenador": "Nacho"
+   },
+   "spyke": {
+    "equipo": "Sospechosos Habituales",
+    "entrenador": "Buru"
+   },
+   "kroncha": {
+    "equipo": "Sa'Caos Apa Taes",
+    "entrenador": "Tomás"
+   }
+  },
+  {
+   "ed": 13,
+   "campeon": {
+    "equipo": "Palentinos Palestinos",
+    "entrenador": "Pizo"
+   },
+   "finalista": {
+    "equipo": "Minas Tur B.C.",
+    "entrenador": "Yoni"
+   },
+   "garrapato": {
+    "equipo": "Sombras de Morrslieb",
+    "entrenador": "Xose"
+   },
+   "spyke": {
+    "equipo": "Real Ogriedo",
+    "entrenador": "Corte"
+   },
+   "kroncha": {
+    "equipo": "Alegres Pelukeras Euskaldunas",
+    "entrenador": "Frutos"
+   }
+  },
+  {
+   "ed": 14,
+   "campeon": {
+    "equipo": "Frente Popular de Altdorf",
+    "entrenador": "Corte"
+   },
+   "finalista": {
+    "equipo": "Heritage Legends",
+    "entrenador": "Yoni"
+   },
+   "garrapato": {
+    "equipo": "Compañía Hambrienta de las Indias Orientales",
+    "entrenador": "Tomás"
+   },
+   "spyke": {
+    "equipo": "Heritage Legends",
+    "entrenador": "Yoni"
+   },
+   "kroncha": {
+    "equipo": "Orco Rosso Team",
+    "entrenador": "Godax"
+   }
+  },
+  {
+   "ed": 15,
+   "campeon": {
+    "equipo": "Heritage Legends",
+    "entrenador": "Yoni"
+   },
+   "finalista": {
+    "equipo": "Polesus Tails",
+    "entrenador": "Miguel"
+   },
+   "garrapato": {
+    "equipo": "Asturcones de Chueca",
+    "entrenador": "Pizo"
+   },
+   "spyke": {
+    "equipo": "Heritage Legends",
+    "entrenador": "Yoni"
+   },
+   "kroncha": {
+    "equipo": "Nasíos pa Placar",
+    "entrenador": "Tomás"
+   }
+  },
+  {
+   "ed": 16,
+   "campeon": {
+    "equipo": "Zapatillazo de Madre",
+    "entrenador": "Tomás"
+   },
+   "finalista": {
+    "equipo": "Asturcones de Chueca",
+    "entrenador": "Pizo"
+   },
+   "garrapato": {
+    "equipo": "Los Chicoz del Zur",
+    "entrenador": "Alfonso"
+   },
+   "spyke": {
+    "equipo": "Zapatillazo de Madre",
+    "entrenador": "Tomás"
+   },
+   "kroncha": {
+    "equipo": "Unión Ovetense",
+    "entrenador": "Cebo"
+   }
+  }
+ ],
  "documentos": [
   {
    "ruta": "",
@@ -5502,6 +5808,6 @@
    "id": "17Ot7No_2ZrpDKHCo-70uQeKKMGhXH1Eq"
   }
  ],
- "huella": "20be6264672c8e60",
- "actualizado": "2027-01-01T23:16+00:00"
+ "huella": "b4429e8572e309ef",
+ "actualizado": "2027-01-01T23:42+00:00"
 }
