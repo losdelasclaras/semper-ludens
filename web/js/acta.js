@@ -489,9 +489,11 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
         for (const n of ['td', 'pase', 'intercepcion', 'mvp', 'herida', 'muerte', 'calavera', 'grada', ...Object.keys(OTRAS)]) if (!v.cargadas) new Image().src = `img/directo/${n}.jpg`; v.cargadas = true; }, () => { if (V === v && v.x === undefined) { v.x = false; C.repinta(); } });
     }
     if (V.x === undefined) return '<p class="aviso">Conectando con el partido…</p>';
+    if (V.bor === 2) return '<p class="aviso" role="status">Borrando el acta…</p>';
+    if (V.bor === 3) return '<h2>No se ha podido confirmar el borrado</h2><p role="alert">No hay conexión con la base de datos.</p><p class="fila"><button class="pri" data-a="bor2">Volver a intentarlo</button></p>';
     if (!V.x) return V.x === null ? '<h2>Este partido ya no está</h2><p>Quien lo creó ha borrado el acta.</p>' : '<h2>No se ha podido conectar</h2><p>Comprueba la conexión y vuelve a abrir el enlace.</p>';
     const { a, jugadas, estado } = V.x, suya = lazo(id(a))?.id === V.id, mio = finalizado(V.x) && suya, m = [0, 0], l = jugadas.map(y => { if (y.k === 't') m[y.e]++; return { ...y, mar: y.k === 't' ? `${m[0]} – ${m[1]}` : '' }; }).reverse(), enV = enVivo(V.x);
-    return `${suya && !finalizado(V.x) ? `<p><a class="pri bot" href="#acta/${esc(id(a))}">Volver a rellenar el acta</a></p>` : ''}<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${pdfs()}${mio ? `<a class="sec bot" data-a="corrige" href="#acta/${esc(id(a))}">Corregir el acta</a>` : ''}<button class="sec" data-a="cronicaV">Escribir la crónica</button>`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="presenta">Ver la presentación</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto, posicion: puestoDe(a, y) }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
+    return `${suya && !finalizado(V.x) ? `<p><a class="pri bot" href="#acta/${esc(id(a))}">Volver a rellenar el acta</a></p>` : ''}<p class="estado">${enV ? '<b class="vivo">En directo</b>' : finalizado(V.x) ? `<b class="fin">Finalizado</b>${estado === 'enviada' ? '' : ' Están cerrando el acta.'}` : '<b>Acta sin terminar</b>'}${enV && a.e[0].tur ? ` ${enTurno(a.e[0].tur)}` : ''}</p>${completa(a, `${pdfs()}${mio ? `<a class="sec bot" data-a="corrige" href="#acta/${esc(id(a))}">Corregir el acta</a>` : ''}<button class="sec" data-a="cronicaV">Escribir la crónica</button>${mio && lazo(id(a)).mia ? (V.bor === 1 ? `<div class="borra" role="alertdialog" aria-labelledby="borP"><p id="borP"><b>¿Borrar esta acta del todo?</b> Desaparecerá para todo el mundo y no se puede recuperar.</p><p class="fila"><button class="pri" data-a="bor2">Sí, borrarla</button><button class="sec" data-a="bor0">No, dejarla</button></p></div>` : '<button class="pel" data-a="bor1">Borrar el acta</button>') : ''}`, `${enV ? `<p class="fila noimp"><button class="${M && !M.siguiendo(V.id) ? 'pri' : 'sec'}" data-a="avisos">${(M ? M.siguiendo(V.id) : son) ? 'Quitar los avisos' : M ? 'Avisarme aunque el móvil esté bloqueado' : 'Avisarme de cada jugada'}</button><button class="sec" data-a="presenta">Ver la presentación</button><button class="sec" data-a="pasaV">Pasar el enlace</button></p><p class="nota noimp" id="notaAvisos" role="status">${M ? (M.siguiendo(V.id) ? 'Te avisará de cada jugada hasta que acabe el partido, aunque bloquees el móvil o salgas de la app.' : '') : /Android/.test(navigator.userAgent) ? '¿Quieres avisos con el móvil bloqueado? Instala la última versión de la app, desde la portada.' : ''}</p>` : ''}${l.length ? `<section class="noimp jugadas"><h3>Jugadas</h3><ol>${l.map(y => `<li class="${y.k === 't' ? 'td' : ''}${V.nuevas?.has(cual(y)) ? ' nueva' : ''}">${y.nom ? foto({ num: y.n, nombre: y.nom, foto: eq(y.e ? a.v : a.l).jugadores.find(j => j.nombre === y.nom)?.foto, posicion: puestoDe(a, y) }, eq(y.e ? a.v : a.l)) : `<span class="foto"><img src="img/directo/${y.k}.jpg" alt=""></span>`}<span><b>${esc(frase(y))}</b><small>${new Date(y.ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}. ${esc([enTurno(y.tu), y.k !== 'pat' && eq(y.e ? a.v : a.l).nombre].filter(Boolean).join('. '))}</small></span>${y.mar ? `<span class="num">${y.mar}</span>` : ''}</li>`).join('')}</ol></section>` : enV ? '<p class="nota">Las jugadas irán saliendo aquí según se apunten.</p>' : ''}`)}`;
   }
   function unir(resto) {
     const m = /^=([a-z0-9]{16,40})\.([a-z0-9]{16,40})$/.exec(resto);
@@ -515,7 +517,20 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
       catch (e) { console.warn('nube', e); C.repinta(); return di('No se ha podido anular: no hay conexión con la base de datos. El acta sigue aquí; vuelve a intentarlo.'); }
       x.fin(); if (N === x) N = null; ata(k, null);
     }
-    localStorage.removeItem(caja(k)); A = null; location.hash = 'acta';
+    localStorage.removeItem(caja(k)); guardadas.delete(k); A = null; location.hash = 'acta';
+  }
+  // Borrar un acta ya finalizada: solo desde el dispositivo que la creó, que es lo que admite la base de datos.
+  async function borraV() {
+    const v = V, k = borraV.k = v.x ? id(v.x.a) : borraV.k; v.bor = 2; C.repinta();
+    try { await Promise.race([Nube.borra(v.id), new Promise((_, no) => setTimeout(() => no(Error('sin conexión')), 12000))]); }
+    catch (e) {
+      console.warn('nube', e);
+      // Al reintentar, el primer borrado puede haber llegado ya: entonces la base responde que no hay nada que borrar.
+      if (!(v.otra && e.code === 'permission-denied')) { v.bor = 3; v.otra = true; return V === v && C.repinta(); }
+    }
+    if (N?.id === v.id) { N.fin(); N = null; } if (A && id(A) === k) A = null;
+    ata(k, null); localStorage.removeItem(caja(k)); guardadas.delete(k);
+    if (V === v) location.hash = 'acta';
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-a]'); if (!b) return;
@@ -527,6 +542,8 @@ ${fase(A) === 1 ? '<button class="sec" data-a="otras" data-de="1">Otra jugada de
     else if (a === 'avisos' && M) { if (M.siguiendo(V.id)) M.deja(V.id); else M.sigue(V.id, C.eq(V.x.a.l).nombre, C.eq(V.x.a.v).nombre); }
     else if (a === 'avisos') { if (son) { son.close(); son = null; } else { son = new AudioContext(); suena(false); if (self.Notification?.permission === 'default') Notification.requestPermission(); } C.repinta(); }
     else if (a === 'corrige') A = null;
+    else if (a === 'bor0' || a === 'bor1') { V.bor = +a[3]; C.repinta(); $(V.bor ? '[data-a=bor0]' : '[data-a=bor1]')?.focus(); }
+    else if (a === 'bor2') borraV();
     else if (a === 'presenta') { cola = []; presenta(V.x.a); }
     else if (a === 'cronicaV') cronica(V.x.a, V.x.jugadas, enVivo(V.x) ? '' : `${sitio()}#directo/${V.id}`);
     else if (a === 'cronicaR') cronica(C.recibida, [], '');
