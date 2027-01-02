@@ -89,6 +89,15 @@ const Acta = (() => {
   const comparte = directo => creando ||= crea(directo).finally(() => { creando = null; });
   async function crea(directo) { if (N) return N; const k = id(A), x = await Nube.crea(sinVacios(A), nuevaDe(A), directo); ata(k, x); if (A && id(A) === k) conecta(); return N; }
   const nuevaDe = a => limpia({ j: a.j, l: a.l, v: a.v });
+  // Actas de prueba retiradas a petición del organizador. Solo el dispositivo que las creó puede borrarlas de la base, así que la app
+  // deja de enseñarlas; en ese dispositivo su copia se aparta, para que no reaparezca ni estorbe si esos equipos juegan de verdad.
+  const RETIRADAS = ['8dgxgdsxrsshnhu5ftnk', 'e8g4zcexxm7kdcbb6tub'];
+  try {
+    for (const c of Object.keys(localStorage).filter(c => c.startsWith('nube:'))) {
+      const k = c.slice(5); if (!RETIRADAS.includes(lazo(k)?.id)) continue;
+      for (const q of [caja(k), c]) { const t = localStorage.getItem(q); if (t) localStorage.setItem('retirada:' + q, t); localStorage.removeItem(q); }
+    }
+  } catch { /* en privado */ }
   const borradores = () => { try { return Object.keys(localStorage).filter(k => k.startsWith('acta:')).map(k => lee(k.slice(5))).filter(Boolean); } catch { return []; } };
 
   const suma = (s, k) => s.js.reduce((n, p) => n + (Array.isArray(p[k]) ? p[k].length : p[k]), 0);
@@ -160,7 +169,7 @@ ${b.length ? `<section class="jor"><h3>Empezadas en este dispositivo</h3>${b.map
 ${[...new Set(pend.map(m => m.jornada))].map(j => `<section class="jor"><h3>Jornada ${+j}</h3>${pend.filter(m => m.jornada === j).map(m => ({ j, l: m.local, v: m.visitante })).filter(a => !tiene.has(id(a))).map(a => f(a, 'Crear acta')).join('') || '<p class="nota">Ya las tienes todas empezadas.</p>'}</section>`).join('')}
 <section class="jor"><h3>Play-off u otro partido</h3><div class="campos"><label>Local<select id="otroL">${op}</select></label><label>Visitante<select id="otroV">${op}</select></label></div><p class="fila"><button class="pri" data-a="otro">Crear acta</button></p><p class="aviso" id="otroAviso" role="status"></p></section>${Nube.lista() ? '<div id="enNube"><p class="aviso">Buscando partidos finalizados…</p></div>' : ''}`;
   }
-  const deNube = d => { const a = limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: [...(Array.isArray(d.jugadas) ? d.jugadas : []), ...a.e.flatMap((s, e) => s.ot.map(o => ({ ...o, e, ms: +o.id.slice(0, 13) })))], ms: d.cambiada?.toMillis?.() || 0 }; };
+  const deNube = d => { const a = RETIRADAS.includes(d.id) ? null : limpia(Nube.vuelve(d)); return a && { a, id: d.id, directo: d.directo, estado: d.estado, jugadas: [...(Array.isArray(d.jugadas) ? d.jugadas : []), ...a.e.flatMap((s, e) => s.ot.map(o => ({ ...o, e, ms: +o.id.slice(0, 13) })))], ms: d.cambiada?.toMillis?.() || 0 }; };
   // Un directo que lleva dos horas sin moverse se da por olvidado y deja de anunciarse; si alguien apunta algo, vuelve.
   // Si además no tiene ni una jugada, a los diez minutos: casi siempre es que alguien pulsó sin querer.
   const reciente = x => x && Date.now() - x.ms < (x.jugadas.length || x.a.e[0].ini ? 120 : 10) * 60e3;
